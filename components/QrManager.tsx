@@ -10,9 +10,15 @@ export type QrRow = {
 
 export type QrStat = { qr_code_id: string; visits: number; orders: number; revenue: number };
 
+/** 预览用的 SVG，由服务端预先生成，省得每行都去打一次接口 */
+export type QrPreview = Record<string, string>;
+
 export function QrManager({
-  rows, stats, siteUrl,
-}: { rows: QrRow[]; stats: Record<string, QrStat>; siteUrl: string }) {
+  rows, stats, siteUrl, previews,
+}: {
+  rows: QrRow[]; stats: Record<string, QrStat>;
+  siteUrl: string; previews: QrPreview;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -100,7 +106,7 @@ export function QrManager({
           <table className="admin-table">
             <thead>
               <tr>
-                <th>短码 / 说明</th><th>二维码链接</th><th>跳转到</th>
+                <th>二维码</th><th>短码 / 说明</th><th>链接</th><th>跳转到</th>
                 <th className="num">扫描</th><th className="num">访问</th>
                 <th className="num">订单</th><th className="num">营收</th>
                 <th>状态</th><th />
@@ -111,6 +117,16 @@ export function QrManager({
                 const s = stats[r.id];
                 return (
                   <tr key={r.id}>
+                    <td>
+                      {previews[r.code] && (
+                        <div className="qr-thumb"
+                          dangerouslySetInnerHTML={{ __html: previews[r.code] }} />
+                      )}
+                      <div className="qr-dl">
+                        <a href={`/api/admin/qr/image?code=${r.code}&format=svg`} download>SVG</a>
+                        <a href={`/api/admin/qr/image?code=${r.code}&format=png&size=2048`} download>PNG</a>
+                      </div>
+                    </td>
                     <td>
                       <strong style={{ letterSpacing: ".06em" }}>{r.code}</strong>
                       <div style={{ color: "#826b5a", fontSize: 11 }}>{r.label}</div>

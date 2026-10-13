@@ -3,7 +3,8 @@ import { requireAdmin } from "@/lib/admin-guard";
 import { formatCents } from "@/lib/money";
 import { SITE_URL } from "@/lib/site";
 import { CHANNEL_LABEL, type Channel } from "@/lib/attribution";
-import { QrManager, type QrRow, type QrStat } from "@/components/QrManager";
+import QRCode from "qrcode";
+import { QrManager, type QrRow, type QrStat, type QrPreview } from "@/components/QrManager";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +58,15 @@ export default async function AnalyticsAdmin({
   }).filter((r) => r.visits || r.orders || r.waits);
 
   const untracked = paid.filter((o) => !chOf(o)).length;
+
+  // 预览图在服务端一次生成好，避免表格每行都去打一次接口
+  const previews: QrPreview = {};
+  for (const q of qrRows) {
+    previews[q.code] = await QRCode.toString(`${SITE_URL}/q/${q.code}`, {
+      type: "svg", errorCorrectionLevel: "H", margin: 2, width: 120,
+      color: { dark: "#33241E", light: "#FFFFFF" },
+    });
+  }
 
   const qrStats: Record<string, QrStat> = {};
   for (const q of qrRows) {
@@ -159,8 +169,11 @@ export default async function AnalyticsAdmin({
         <p className="admin-sub" style={{ marginTop: 8 }}>
           短码印在盒子上就改不了，但它指向哪个页面随时能改 —— 换活动页不用重印。
           「扫描」是打开短链的次数，「访问」是去重后的人数。
+          <br />
+          下载给印刷用 <b>SVG</b>（矢量，放多大都不糊）；<b>PNG</b> 是 2048px，
+          临时发给人看用。两者都用最高纠错等级 H，盒子沾油磨损也能扫出来。
         </p>
-        <QrManager rows={qrRows} stats={qrStats} siteUrl={SITE_URL} />
+        <QrManager rows={qrRows} stats={qrStats} siteUrl={SITE_URL} previews={previews} />
       </section>
 
       {landing.length > 0 && (
