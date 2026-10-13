@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { serviceClient } from "@/lib/supabase";
+import { readAttribution } from "@/lib/attribution-server";
 
 const Body = z.object({
   email: z.string().trim().toLowerCase().email().max(200),
@@ -30,6 +31,7 @@ export async function POST(req: Request) {
 
   const { error } = await db.from("waitlist").insert({
     email, locale, source: source ?? null, consent_text: consentText,
+    ...(await readAttribution()),
   });
 
   // 重复提交不算错误，对顾客来说就是「已经在名单里了」

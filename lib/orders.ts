@@ -2,6 +2,7 @@ import { serviceClient } from "./supabase";
 import { effectivePrice } from "./data";
 import { sendReceipt } from "./email";
 import type { Batch, Variant } from "./types";
+import { readAttribution } from "./attribution-server";
 
 /**
  * 订单状态机。模拟支付和以后的 Stripe webhook 都调这里，
@@ -61,7 +62,12 @@ export async function createPendingOrder(args: {
   const db = serviceClient();
   if (!db) return { orderNo, orderId: null, subtotal, expiresAt };
 
+  // 流量归因。和 channel 不是一回事：channel 是销售渠道（web/wechat/b2b），
+  // 这里记的是顾客怎么找到我们的
+  const attr = await readAttribution();
+
   const { data, error } = await db.from("orders").insert({
+    ...attr,
     order_no: orderNo,
     batch_id: batch.id,
     slot_id: slotId,

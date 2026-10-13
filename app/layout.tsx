@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { SITE_URL } from "@/lib/site";
+import { TrackVisit } from "@/components/TrackVisit";
 
 export const metadata: Metadata = {
   // OG 图用相对路径写，靠这个拼成绝对地址；微信只认绝对地址
@@ -20,7 +21,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;600;700&family=Noto+Sans+SC:wght@300;400;500&family=Space+Grotesk:wght@400;500;600&family=DM+Serif+Display&family=DM+Sans:wght@400;500&display=swap"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <TrackVisit />
+      </body>
     </html>
   );
 }
