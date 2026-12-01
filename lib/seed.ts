@@ -1,15 +1,14 @@
 import type { Batch, Flavour, Order, Product } from "./types";
+import { shopDateKey, shopWallToDate } from "./time";
 
 /**
  * 演示数据。没有配置 Supabase 时整站跑在这份数据上，
  * 这样公司注册、Stripe 开户之前就能看到并测试完整流程。
  */
 
+/** 店铺当地时间的「今天 + dayOffset 天」的某个钟点 */
 function at(dayOffset: number, hour: number, minute = 0): string {
-  const d = new Date();
-  d.setDate(d.getDate() + dayOffset);
-  d.setHours(hour, minute, 0, 0);
-  return d.toISOString();
+  return shopWallToDate(shopDateKey(new Date()), dayOffset * 1440 + hour * 60 + minute).toISOString();
 }
 
 export const FLAVOURS: Flavour[] = [

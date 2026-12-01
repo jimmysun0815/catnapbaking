@@ -1,8 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
 import { formatCents } from "@/lib/money";
+import { fmtDay, fmtTimeRange } from "@/lib/time";
 import type { Batch, Flavour, Locale, Product } from "@/lib/types";
 
 type Props = {
@@ -13,17 +15,36 @@ type Props = {
   prices: Record<string, number>;
   signedIn?: boolean;
   prefill?: { name: string; phone: string; email: string };
+  /** 从支付页退回来时给顾客的一句交代 */
+  notice?: string | null;
   t: {
     subtotal: string; pickTime: string; slotFull: string;
     checkout: string; soldOut: string; gstNote: string;
   };
 };
 
-export function OrderForm({ locale, batch, product, flavours, prices, t, signedIn = false, prefill }: Props) {
+/** 还差哪一步。按页面从上到下的顺序，只报最靠前的一项 */
+type Missing = "boxes" | "over" | "flavour" | "slot" | "contact" | null;
+
+type Saved = {
+  qty: Record<string, number>; flavourFor: Record<string, string>; slotId: string;
+  name: string; phone: string; email: string; gift: string; coupon: string;
+};
+
+/** 购物车草稿存在 sessionStorage 里的键。成功页按这个前缀清掉 */
+export const CART_KEY_PREFIX = "catnap-cart:";
+
+const emailOk = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+const phoneOk = (v: string) => v.replace(/\D/g, "").length >= 7;
+
+export function OrderForm({
+  locale, batch, product, flavours, prices, t, signedIn = false, prefill, notice = null,
+}: Props) {
   const zh = locale === "zh";
+  const router = useRouter();
   const [qty, setQty] = useState<Record<string, number>>({});
   const [flavourFor, setFlavourFor] = useState<Record<string, string>>({});
-  const [slotId, setSlotId] = useState("");
+  const [slotIdRaw, setSlotId] = useState("");
   // Stripe 缺席，联系方式改由我们自己收；接入后可改回由结账页收集
   const [name, setName] = useState(prefill?.name ?? "");
   const [phone, setPhone] = useState(prefill?.phone ?? "");
@@ -31,36 +52,104 @@ export function OrderForm({ locale, batch, product, flavours, prices, t, signedI
   const [gift, setGift] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [coupon, setCoupon] = useState("");
   const [couponState, setCouponState] = useState<
     { ok: boolean; message: string; discount: number } | null
   >(null);
   const [couponBusy, setCouponBusy] = useState(false);
+  // 点过结账或离开过输入框之后才报错，不在顾客还没开始填的时候就满屏红字
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [restored, setRestored] = useState(false);
+
+  const boxesRef = useRef<HTMLDivElement>(null);
+  const slotRef = useRef<HTMLFieldSetElement>(null);
+  const contactRef = useRef<HTMLFieldSetElement>(null);
+
+  const cartKey = `${CART_KEY_PREFIX}${batch.id}`;
+
+  // ---- 草稿恢复 ----
+  // 结账要先登录，登录要跳走（Google）或切去邮箱 App 看验证码。
+  // 不存的话回来时数量、时段、联系方式全没了，手机上等于从头再填一遍。
+  // 放在 effect 里读：服务端渲染时没有 sessionStorage，首屏必须和服务端一致
+  /* eslint-disable react-hooks/set-state-in-effect -- 草稿只存在于浏览器，只能挂载后再灌进 state；
+     用惰性初始值读的话首屏会和服务端渲染对不上 */
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(cartKey);
+      if (raw) {
+        const s = JSON.parse(raw) as Partial<Saved>;
+        const ids = new Set(product.variants.map((v) => v.id));
+        const clean = (o?: Record<string, unknown>) =>
+          Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => ids.has(k)));
+        setQty(clean(s.qty) as Record<string, number>);
+        setFlavourFor(clean(s.flavourFor) as Record<string, string>);
+        if (s.slotId) setSlotId(s.slotId);
+        // 账户里已有的资料优先，草稿只补空白
+        if (s.name) setName((v) => v || s.name!);
+        if (s.phone) setPhone((v) => v || s.phone!);
+        if (s.email) setEmail((v) => v || s.email!);
+        if (s.gift) setGift(s.gift);
+        if (s.coupon) setCoupon(s.coupon);
+      }
+    } catch { /* 隐私模式下 sessionStorage 可能不可用，当没存过 */ }
+    setRestored(true);
+    // 只在挂载时读一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      const s: Saved = { qty, flavourFor, slotId: slotIdRaw, name, phone, email, gift, coupon };
+      sessionStorage.setItem(cartKey, JSON.stringify(s));
+    } catch { /* 同上 */ }
+  }, [restored, cartKey, qty, flavourFor, slotIdRaw, name, phone, email, gift, coupon]);
+
+  // 从 Stripe 结账页按返回键回来时，浏览器会把整页连同「处理中…」的状态原样恢复，
+  // 按钮就永远按不动了。页面从往返缓存里出来时把它解开
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) setBusy(false); };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   const remaining = Math.max(0, batch.capacity_boxes - batch.boxes_taken);
   const boxes = Object.values(qty).reduce((a, b) => a + b, 0);
   const subtotal = product.variants.reduce(
     (sum, v) => sum + (qty[v.id] ?? 0) * (prices[v.id] ?? v.price_cents), 0
   );
+  const discount = couponState?.ok ? couponState.discount : 0;
+  const total = Math.max(subtotal - discount, 0);
   const overCapacity = boxes > remaining;
-  const contactOk = name.trim().length > 0 && phone.trim().length >= 6 && /.+@.+\..+/.test(email);
-  const canSubmit = boxes > 0 && !!slotId && contactOk && !overCapacity && !busy;
 
-  const fmtTime = useMemo(
-    () => (iso: string) =>
-      new Date(iso).toLocaleTimeString(zh ? "zh-CN" : "en-CA",
-        { hour: "2-digit", minute: "2-digit", hour12: !zh }),
-    [zh]
-  );
-  const fmtDay = (iso: string) =>
-    new Date(iso).toLocaleDateString(zh ? "zh-CN" : "en-CA",
-      { month: "short", day: "numeric", weekday: "short" });
+  // 选中的时段如果在刷新库存后满了，就当没选
+  const slot = batch.slots.find((s) => s.id === slotIdRaw && s.orders_taken < s.max_orders);
+  const slotId = slot?.id ?? "";
+
+  const batchFlavours = flavours.filter((f) => batch.flavour_ids.includes(f.id));
+  const needFlavour = product.flavour_mode !== "none" && batchFlavours.length > 1;
+  const flavourOf = (variantId: string) =>
+    flavourFor[variantId] || (needFlavour ? "" : batch.flavour_ids[0] ?? "");
+  const flavourMissing = needFlavour &&
+    product.variants.some((v) => (qty[v.id] ?? 0) > 0 && !flavourOf(v.id));
+
+  const nameValid = name.trim().length > 0;
+  const contactOk = nameValid && phoneOk(phone) && emailOk(email);
+
+  const missing: Missing =
+    boxes === 0 ? "boxes"
+    : overCapacity ? "over"
+    : flavourMissing ? "flavour"
+    : !slotId ? "slot"
+    : !contactOk ? "contact"
+    : null;
 
   function bump(id: string, delta: number) {
     setQty((q) => ({ ...q, [id]: Math.max(0, (q[id] ?? 0) + delta) }));
     // 数量一变，门槛和折扣都可能不同，之前的校验结果作废
     setCouponState(null);
+    setError(null);
   }
 
   const cartItems = () => product.variants
@@ -74,7 +163,7 @@ export function OrderForm({ locale, batch, product, flavours, prices, t, signedI
     try {
       const res = await fetch("/api/coupon/preview", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ code, items: cartItems() }),
+        body: JSON.stringify({ code, locale, items: cartItems() }),
       });
       const d = await res.json();
       setCouponState({ ok: !!d.ok, message: d.message ?? "", discount: d.discount ?? 0 });
@@ -85,8 +174,32 @@ export function OrderForm({ locale, batch, product, flavours, prices, t, signedI
     }
   }
 
+  /** 接口返回的是内部错误码，翻成顾客看得懂、知道下一步怎么办的话 */
+  function explain(code: string | undefined, left?: number): string {
+    switch (code) {
+      case "not enough capacity":
+        return zh
+          ? `手慢了一步，本期现在只剩 ${left ?? 0} 盒。请调整数量后再试。`
+          : `Just missed it — only ${left ?? 0} boxes are left now. Adjust your quantity and try again.`;
+      case "slot unavailable":
+        return zh ? "这个时段刚刚被约满了，请换一个时段。" : "That pickup time just filled up. Please pick another.";
+      case "batch not open":
+      case "ordering closed":
+        return zh ? "本期已经截单了，下一期开单时再来。" : "This drop has closed. Catch the next one.";
+      case "payment unavailable":
+        return zh
+          ? "支付页面暂时打不开，名额没有被占用。请稍后再试一次。"
+          : "We couldn't open the payment page. Nothing was reserved — please try again shortly.";
+      case "invalid request":
+        return zh ? "请检查姓名、手机和邮箱是否填写正确。" : "Please check your name, phone and email.";
+      default:
+        return zh ? "下单没有成功，请再试一次。" : "That didn't go through. Please try again.";
+    }
+  }
+
   async function checkout() {
-    setBusy(true); setError(null); setNotice(null);
+    setBusy(true); setError(null);
+    let leaving = false;
     try {
       const res = await fetch("/api/checkout", {
         method: "POST",
@@ -97,17 +210,14 @@ export function OrderForm({ locale, batch, product, flavours, prices, t, signedI
           couponCode: couponState?.ok ? coupon.trim() : null,
           items: product.variants
             .filter((v) => (qty[v.id] ?? 0) > 0)
-            .map((v) => ({
-              variantId: v.id,
-              quantity: qty[v.id],
-              flavourId: flavourFor[v.id] ?? batch.flavour_ids[0] ?? null,
-            })),
+            .map((v) => ({ variantId: v.id, quantity: qty[v.id], flavourId: flavourOf(v.id) || null })),
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.status === 401 && data.loginRequired) {
         const back = encodeURIComponent(`/${locale}/order`);
-        window.location.href = `/${locale}/login?next=${back}`;
+        leaving = true;
+        router.push(`/${locale}/login?next=${back}`);
         return;
       }
       if (res.status === 409 && data.error === "coupon_rejected") {
@@ -115,210 +225,297 @@ export function OrderForm({ locale, batch, product, flavours, prices, t, signedI
         setError(data.message);
         return;
       }
-      if (!res.ok) throw new Error(data.error ?? "checkout failed");
-      if (data.url) window.location.href = data.url;
-      else setNotice(data.message ?? (zh ? "暂时无法结账" : "Checkout unavailable"));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (!res.ok) {
+        setError(explain(data.error, data.remaining));
+        if (data.error === "slot unavailable") setSlotId("");
+        // 库存变了，把页面上的余量和时段刷新成最新的
+        if (res.status === 409) router.refresh();
+        return;
+      }
+      if (data.url) {
+        // 跳转期间按钮保持「处理中」。提前解开的话，网慢时顾客会再点一次，下出两单
+        leaving = true;
+        window.location.assign(data.url);
+      } else {
+        setError(explain(undefined));
+      }
+    } catch {
+      setError(zh ? "网络好像断了，请检查后再试。" : "Looks like you're offline. Check your connection and try again.");
     } finally {
-      setBusy(false);
+      if (!leaving) setBusy(false);
     }
   }
 
-  if (remaining <= 0) {
-    return <p className="notice-box">{t.soldOut}</p>;
+  /**
+   * 结账按钮始终可以点。信息没填完时不是灰着不理人，
+   * 而是带顾客去缺的那一栏 —— 手机上表单很长，灰按钮不会告诉你差在哪。
+   */
+  function onCta() {
+    if (busy) return;
+    if (!missing) { void checkout(); return; }
+    const target =
+      missing === "slot" ? slotRef.current
+      : missing === "contact" ? contactRef.current
+      : boxesRef.current;
+    target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (missing === "contact") {
+      setTouched({ name: true, phone: true, email: true });
+      const id = !nameValid ? "c-name" : !phoneOk(phone) ? "c-phone" : "c-email";
+      // 等滚动落定再聚焦，否则键盘弹出会把滚动打断
+      setTimeout(() => document.getElementById(id)?.focus({ preventScroll: true }), 350);
+    }
   }
 
+  const ctaLabel = busy ? (zh ? "处理中…" : "Working…")
+    : missing === "boxes" ? (zh ? "先选数量" : "Choose your boxes")
+    : missing === "over" ? (zh ? "数量超出余量" : "Reduce quantity")
+    : missing === "flavour" ? (zh ? "选择口味" : "Choose a flavour")
+    : missing === "slot" ? (zh ? "选择自取时段" : "Pick a pickup time")
+    : missing === "contact" ? (zh ? "填写取货联系人" : "Add pickup contact")
+    : signedIn ? t.checkout
+    : zh ? "登录并结账" : "Sign in & check out";
+
+  if (remaining <= 0) {
+    return <p className="notice-box" style={{ marginTop: 40 }}>{t.soldOut}</p>;
+  }
+
+  const fieldError = (key: "name" | "phone" | "email") => {
+    if (!touched[key]) return null;
+    if (key === "name" && !nameValid) return zh ? "请填写取货人姓名" : "Please add a name";
+    if (key === "phone" && !phoneOk(phone)) return zh ? "请填写能联系到你的手机号" : "Please add a phone number we can reach";
+    if (key === "email" && !emailOk(email)) return zh ? "邮箱格式好像不对" : "That email doesn't look right";
+    return null;
+  };
+  const touch = (key: string) => setTouched((s) => ({ ...s, [key]: true }));
+
   return (
-    <div className="order-grid">
-      <div>
-        {/* 规格与数量 */}
-        <div className="variant-list">
-          {product.variants.map((v) => {
-            const price = prices[v.id] ?? v.price_cents;
-            const n = qty[v.id] ?? 0;
-            return (
-              <div key={v.id} className="variant-row">
-                <div className="variant-head">
-                  <div>
-                    <div className="variant-name">{zh ? v.name_zh : v.name_en}</div>
-                    <div className="variant-sub">
-                      {zh ? `每盒 ${v.cookie_count} 块` : `${v.cookie_count} cookies`}
-                    </div>
-                  </div>
-                  <div className="variant-controls">
-                    <span className="variant-price">{formatCents(price, locale)}</span>
-                    <div className="stepper">
-                      <button type="button" onClick={() => bump(v.id, -1)} disabled={n === 0}
-                        aria-label={zh ? "减少" : "Decrease"}>
-                        <Minus size={13} />
-                      </button>
-                      <output>{n}</output>
-                      <button type="button" onClick={() => bump(v.id, 1)}
-                        aria-label={zh ? "增加" : "Increase"}>
-                        <Plus size={13} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
+    <>
+      {notice && <p className="notice-box" style={{ marginTop: 32 }} role="status">{notice}</p>}
 
-                {/* 口味选择只在后台把模式设成 single / mix 时出现 */}
-                {product.flavour_mode !== "none" && n > 0 && (
-                  <div className="flavour-picker">
-                    <label htmlFor={`fl-${v.id}`}>{zh ? "口味" : "Flavour"}</label>
-                    <select id={`fl-${v.id}`} className="field"
-                      value={flavourFor[v.id] ?? ""}
-                      onChange={(e) => setFlavourFor((f) => ({ ...f, [v.id]: e.target.value }))}>
-                      <option value="">{zh ? "请选择" : "Select…"}</option>
-                      {flavours.filter((f) => batch.flavour_ids.includes(f.id)).map((f) => (
-                        <option key={f.id} value={f.id}>{zh ? f.name_zh : f.name_en}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* 自取时段 */}
-        <fieldset style={{ border: 0, margin: "44px 0 0", padding: 0 }}>
-          <legend className="slot-legend">{t.pickTime}</legend>
-          <div className="slot-grid">
-            {batch.slots.map((s) => {
-              const full = s.orders_taken >= s.max_orders;
-              const selected = slotId === s.id;
+      <div className="order-grid">
+        <div>
+          {/* 规格与数量 */}
+          <div className="variant-list" ref={boxesRef}>
+            {product.variants.map((v) => {
+              const price = prices[v.id] ?? v.price_cents;
+              const n = qty[v.id] ?? 0;
               return (
-                <label key={s.id}
-                  className={`slot ${selected ? "slot-selected" : ""} ${full ? "slot-full" : ""}`}>
-                  <input type="radio" name="slot" value={s.id} disabled={full}
-                    checked={selected} onChange={() => setSlotId(s.id)}
-                    style={{ position: "absolute", opacity: 0, width: 1, height: 1 }} />
-                  <span className="slot-day">{fmtDay(s.starts_at)}</span>
-                  <span className="slot-time">{fmtTime(s.starts_at)}–{fmtTime(s.ends_at)}</span>
-                  <span className="slot-left">
-                    {full ? t.slotFull
-                      : zh ? `余 ${s.max_orders - s.orders_taken} 位`
-                      : `${s.max_orders - s.orders_taken} left`}
-                  </span>
-                </label>
+                <div key={v.id} className="variant-row">
+                  <div className="variant-head">
+                    <div>
+                      <div className="variant-name">{zh ? v.name_zh : v.name_en}</div>
+                      <div className="variant-sub">
+                        {zh ? `每盒 ${v.cookie_count} 块` : `${v.cookie_count} cookies`}
+                      </div>
+                    </div>
+                    <div className="variant-controls">
+                      <span className="variant-price">{formatCents(price, locale)}</span>
+                      <div className="stepper">
+                        <button type="button" onClick={() => bump(v.id, -1)} disabled={n === 0}
+                          aria-label={zh ? `减少${v.name_zh}` : `Fewer ${v.name_en}`}>
+                          <Minus size={15} />
+                        </button>
+                        <output aria-live="polite">{n}</output>
+                        {/* 加到余量就封顶，不让顾客先加超再被提示减回去 */}
+                        <button type="button" onClick={() => bump(v.id, 1)} disabled={boxes >= remaining}
+                          aria-label={zh ? `增加${v.name_zh}` : `More ${v.name_en}`}>
+                          <Plus size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 口味选择只在后台把模式设成 single / mix 时出现 */}
+                  {needFlavour && n > 0 && (
+                    <div className="flavour-picker">
+                      <label htmlFor={`fl-${v.id}`}>{zh ? "口味" : "Flavour"}</label>
+                      <select id={`fl-${v.id}`} className="field"
+                        value={flavourFor[v.id] ?? ""}
+                        onChange={(e) => setFlavourFor((f) => ({ ...f, [v.id]: e.target.value }))}>
+                        <option value="">{zh ? "请选择" : "Select…"}</option>
+                        {batchFlavours.map((f) => (
+                          <option key={f.id} value={f.id}>{zh ? f.name_zh : f.name_en}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
               );
             })}
+            {boxes >= remaining && boxes > 0 && !overCapacity && (
+              <p className="summary-meta" style={{ marginTop: 12 }}>
+                {zh ? `本期只剩这 ${remaining} 盒了。` : `That's all ${remaining} left in this drop.`}
+              </p>
+            )}
           </div>
-        </fieldset>
 
-        {/* 联系方式：没有 Stripe 结账页代收，只能自己问 */}
-        <fieldset style={{ border: 0, margin: "44px 0 0", padding: 0 }}>
-          <legend className="slot-legend">{zh ? "取货联系人" : "Who's picking up"}</legend>
-          <div className="contact-grid">
-            <div>
-              <label className="auth-field-label" htmlFor="c-name">{zh ? "姓名" : "Name"}</label>
-              <input id="c-name" className="field" value={name} autoComplete="name"
-                onChange={(e) => setName(e.target.value)} />
+          {/* 自取时段 */}
+          <fieldset className="form-section" ref={slotRef}>
+            <legend className="slot-legend">{t.pickTime}</legend>
+            <div className="slot-grid">
+              {batch.slots.map((s) => {
+                const full = s.orders_taken >= s.max_orders;
+                const selected = slotId === s.id;
+                return (
+                  <label key={s.id}
+                    className={`slot ${selected ? "slot-selected" : ""} ${full ? "slot-full" : ""}`}>
+                    <input type="radio" name="slot" value={s.id} disabled={full}
+                      checked={selected} onChange={() => { setSlotId(s.id); setError(null); }}
+                      className="slot-input" />
+                    <span className="slot-day">{fmtDay(s.starts_at, locale)}</span>
+                    <span className="slot-time">{fmtTimeRange(s.starts_at, s.ends_at, locale)}</span>
+                    <span className="slot-left">
+                      {full ? t.slotFull
+                        : zh ? `余 ${s.max_orders - s.orders_taken} 位`
+                        : `${s.max_orders - s.orders_taken} left`}
+                    </span>
+                  </label>
+                );
+              })}
             </div>
-            <div>
-              <label className="auth-field-label" htmlFor="c-phone">{zh ? "手机" : "Phone"}</label>
-              <input id="c-phone" className="field" value={phone} inputMode="tel" autoComplete="tel"
-                onChange={(e) => setPhone(e.target.value)} placeholder="604-555-0100" />
-            </div>
-            <div className="contact-wide">
-              <label className="auth-field-label" htmlFor="c-email">{zh ? "邮箱（收据和取货提醒发这里）" : "Email (receipt and pickup reminder)"}</label>
-              <input id="c-email" className="field" value={email} type="email" autoComplete="email"
-                onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
-            </div>
-            <div className="contact-wide">
-              <label className="auth-field-label" htmlFor="c-gift">{zh ? "礼品留言（选填）" : "Gift message (optional)"}</label>
-              <input id="c-gift" className="field" value={gift} maxLength={200}
-                onChange={(e) => setGift(e.target.value)} />
-            </div>
-          </div>
-        </fieldset>
-      </div>
+          </fieldset>
 
-      {/* 结算 */}
-      <aside className="summary">
-        <div className="coupon-box">
-          <label htmlFor="coupon">{zh ? "优惠码" : "Promo code"}</label>
-          <div className="coupon-row">
-            <input id="coupon" className="field" value={coupon} autoComplete="off"
-              placeholder={zh ? "有就填，没有留空" : "Optional"}
-              onChange={(e) => { setCoupon(e.target.value.toUpperCase()); setCouponState(null); }} />
-            <button type="button" className="coupon-apply"
-              onClick={applyCoupon} disabled={!coupon.trim() || boxes === 0 || couponBusy}>
-              {couponBusy ? (zh ? "校验中" : "Checking") : (zh ? "应用" : "Apply")}
-            </button>
+          {/* 联系方式：没有 Stripe 结账页代收，只能自己问 */}
+          <fieldset className="form-section" ref={contactRef}>
+            <legend className="slot-legend">{zh ? "取货联系人" : "Who's picking up"}</legend>
+            <div className="contact-grid">
+              <div>
+                <label className="auth-field-label" htmlFor="c-name">{zh ? "姓名" : "Name"}</label>
+                <input id="c-name" name="name" className="field" value={name} autoComplete="name"
+                  enterKeyHint="next" aria-invalid={!!fieldError("name")}
+                  onChange={(e) => setName(e.target.value)} onBlur={() => touch("name")} />
+                {fieldError("name") && <p className="field-error">{fieldError("name")}</p>}
+              </div>
+              <div>
+                <label className="auth-field-label" htmlFor="c-phone">{zh ? "手机" : "Phone"}</label>
+                <input id="c-phone" name="tel" type="tel" className="field" value={phone}
+                  inputMode="tel" autoComplete="tel" enterKeyHint="next"
+                  aria-invalid={!!fieldError("phone")}
+                  onChange={(e) => setPhone(e.target.value)} onBlur={() => touch("phone")}
+                  placeholder="604-555-0100" />
+                {fieldError("phone") && <p className="field-error">{fieldError("phone")}</p>}
+              </div>
+              <div className="contact-wide">
+                <label className="auth-field-label" htmlFor="c-email">{zh ? "邮箱（收据和取货提醒发这里）" : "Email (receipt and pickup reminder)"}</label>
+                <input id="c-email" name="email" className="field" value={email} type="email"
+                  inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off"
+                  spellCheck={false} enterKeyHint="next" aria-invalid={!!fieldError("email")}
+                  onChange={(e) => setEmail(e.target.value)} onBlur={() => touch("email")}
+                  placeholder="you@example.com" />
+                {fieldError("email") && <p className="field-error">{fieldError("email")}</p>}
+              </div>
+              <div className="contact-wide">
+                <label className="auth-field-label" htmlFor="c-gift">{zh ? "礼品留言（选填）" : "Gift message (optional)"}</label>
+                <input id="c-gift" name="gift" className="field" value={gift} maxLength={200}
+                  enterKeyHint="done" autoComplete="off"
+                  onChange={(e) => setGift(e.target.value)} />
+              </div>
+            </div>
+          </fieldset>
+        </div>
+
+        {/* 结算 */}
+        <aside className="summary">
+          <div className="coupon-box">
+            <label htmlFor="coupon">{zh ? "优惠码" : "Promo code"}</label>
+            <div className="coupon-row">
+              <input id="coupon" name="coupon" className="field" value={coupon} autoComplete="off"
+                autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="go"
+                placeholder={zh ? "有就填，没有留空" : "Optional"}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void applyCoupon(); } }}
+                onChange={(e) => { setCoupon(e.target.value.toUpperCase()); setCouponState(null); }} />
+              <button type="button" className="coupon-apply"
+                onClick={applyCoupon} disabled={!coupon.trim() || boxes === 0 || couponBusy}>
+                {couponBusy ? (zh ? "校验中" : "Checking") : (zh ? "应用" : "Apply")}
+              </button>
+            </div>
+            {coupon.trim() && boxes === 0 && (
+              <p className="summary-meta">{zh ? "先选好数量，再应用优惠码。" : "Choose your boxes first, then apply the code."}</p>
+            )}
+            {couponState && (
+              <p className={couponState.ok ? "coupon-ok" : "coupon-bad"} role="status">
+                {couponState.ok
+                  ? `${couponState.message} −${formatCents(couponState.discount, locale)}`
+                  : couponState.message}
+              </p>
+            )}
           </div>
-          {couponState && (
-            <p className={couponState.ok ? "coupon-ok" : "coupon-bad"}>
-              {couponState.ok
-                ? `${couponState.message} −${formatCents(couponState.discount, locale)}`
-                : couponState.message}
+
+          {discount > 0 && (
+            <>
+              <div className="summary-line">
+                <span>{zh ? "小计" : "Subtotal"}</span>
+                <span>{formatCents(subtotal, locale)}</span>
+              </div>
+              <div className="summary-line summary-line-off">
+                <span>{zh ? "优惠" : "Discount"}</span>
+                <span>−{formatCents(discount, locale)}</span>
+              </div>
+            </>
+          )}
+
+          <div className="summary-total">
+            <span>{discount > 0 ? (zh ? "应付" : "Total") : t.subtotal}</span>
+            <strong>{formatCents(total, locale)}</strong>
+          </div>
+          <div className="summary-meta">
+            {zh ? `${boxes} 盒 · 本期剩余 ${remaining} 盒` : `${boxes} boxes · ${remaining} left this drop`}
+          </div>
+          {slot && (
+            <div className="summary-meta">
+              {zh ? "自取 " : "Pickup "}{fmtDay(slot.starts_at, locale)} {fmtTimeRange(slot.starts_at, slot.ends_at, locale)}
+            </div>
+          )}
+
+          {overCapacity && (
+            <p className="alert">
+              {zh ? `本期只剩 ${remaining} 盒，请减少数量。` : `Only ${remaining} boxes left this drop.`}
             </p>
           )}
-        </div>
 
-        {couponState?.ok && couponState.discount > 0 && (
-          <div className="summary-line">
-            <span>{zh ? "小计" : "Subtotal"}</span>
-            <span>{formatCents(subtotal, locale)}</span>
-          </div>
-        )}
-        {couponState?.ok && couponState.discount > 0 && (
-          <div className="summary-line summary-line-off">
-            <span>{zh ? "优惠" : "Discount"}</span>
-            <span>−{formatCents(couponState.discount, locale)}</span>
-          </div>
-        )}
+          <button type="button" className={`summary-cta ${missing ? "is-waiting" : ""}`}
+            onClick={onCta} disabled={busy}>
+            {ctaLabel}
+          </button>
 
-        <div className="summary-total">
-          <span>{couponState?.ok && couponState.discount > 0 ? (zh ? "应付" : "Total") : t.subtotal}</span>
-          <strong>
-            {formatCents(
-              couponState?.ok ? Math.max(subtotal - couponState.discount, 0) : subtotal,
-              locale
-            )}
-          </strong>
-        </div>
-        <div className="summary-meta">
-          {zh ? `${boxes} 盒 · 本期剩余 ${remaining} 盒` : `${boxes} boxes · ${remaining} left this drop`}
-        </div>
+          {!signedIn && (
+            <p className="summary-note" style={{ borderTop: 0, marginTop: 12, paddingTop: 0 }}>
+              {zh
+                ? "结账前需要登录，你选好的内容会保留，登录后回到这里继续。"
+                : "You'll sign in before paying. Your selections are kept and waiting when you're back."}
+            </p>
+          )}
 
-        {overCapacity && (
-          <p className="alert">
-            {zh ? `本期只剩 ${remaining} 盒，请减少数量。` : `Only ${remaining} boxes left this drop.`}
-          </p>
-        )}
+          {error && <p className="alert" role="alert">{error}</p>}
 
-        <button type="button" className="summary-cta" onClick={checkout} disabled={!canSubmit}>
-          {busy ? (zh ? "处理中…" : "Working…")
-            : signedIn ? t.checkout
-            : zh ? "登录并结账" : "Sign in & check out"}
-        </button>
-
-        {!signedIn && (
-          <p className="summary-note" style={{ borderTop: 0, marginTop: 12, paddingTop: 0 }}>
+          <p className="summary-note">
             {zh
-              ? "结账前需要登录，收据和取货提醒才发得到你。"
-              : "You'll sign in before paying, so the receipt and pickup reminder reach you."}
+              ? "结账页支持信用卡、微信支付、支付宝。名额在结账时锁定 30 分钟，未付款自动释放。"
+              : "Card, WeChat Pay and Alipay at checkout. Your spot is held for 30 minutes."}
+            <br />{t.gstNote}
           </p>
-        )}
+        </aside>
+      </div>
 
-        {boxes > 0 && !!slotId && !contactOk && (
-          <p className="summary-meta" style={{ marginTop: 10 }}>
-            {zh ? "填好姓名、手机和邮箱就可以结账" : "Add your name, phone and email to check out"}
-          </p>
-        )}
-
-        {error && <p className="alert">{error}</p>}
-        {notice && <p className="summary-note" style={{ borderTop: 0, paddingTop: 12 }}>{notice}</p>}
-
-        <p className="summary-note">
-          {zh
-            ? "结账页支持信用卡、微信支付、支付宝。名额在结账时锁定 30 分钟，未付款自动释放。"
-            : "Card, WeChat Pay and Alipay at checkout. Your spot is held for 30 minutes."}
-          <br />{t.gstNote}
-        </p>
-      </aside>
-    </div>
+      {/* 手机端的吸底结账条。表单很长，合计和按钮要一直在拇指够得到的地方 */}
+      <div className="checkout-bar" role="region" aria-label={zh ? "结账" : "Checkout"}>
+        {error && <p className="checkout-bar-error" role="alert">{error}</p>}
+        <div className="checkout-bar-row">
+          <div className="checkout-bar-total">
+            <strong>{formatCents(total, locale)}</strong>
+            <span>
+              {boxes === 0
+                ? (zh ? `本期剩余 ${remaining} 盒` : `${remaining} left this drop`)
+                : (zh ? `${boxes} 盒` : `${boxes} ${boxes === 1 ? "box" : "boxes"}`)
+                  + (slot ? ` · ${fmtTimeRange(slot.starts_at, slot.ends_at, locale)}` : "")}
+            </span>
+          </div>
+          <button type="button" className={`checkout-bar-cta ${missing ? "is-waiting" : ""}`}
+            onClick={onCta} disabled={busy}>
+            {ctaLabel}
+          </button>
+        </div>
+      </div>
+    </>
   );
 }

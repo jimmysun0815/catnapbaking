@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { safeNext } from "@/lib/safe-next";
 import type { Locale } from "@/lib/types";
 
 /**
@@ -10,53 +11,74 @@ import type { Locale } from "@/lib/types";
  *   邮箱验证码   — 给不用 Google 的顾客兜底
  * 登录卡在付款之前，每张订单才能绑到账户，收据和取货提醒才发得准。
  */
-export function LoginForm({ locale }: { locale: Locale }) {
+export function LoginForm({
+  locale, fromOrder = false, failed = false,
+}: {
+  locale: Locale;
+  /** 是从下单页被请来登录的，文案要告诉顾客选好的东西还在 */
+  fromOrder?: boolean;
+  /** Google 登录失败后带着 error 跳回来的 */
+  failed?: boolean;
+}) {
   const zh = locale === "zh";
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [stage, setStage] = useState<"email" | "code">("email");
-  const [msg, setMsg] = useState<string | null>(null);
+  // Google 登录失败之前什么都不显示，顾客只看到页面又回到了原样
+  const [msg, setMsg] = useState<string | null>(
+    failed
+      ? (locale === "zh" ? "登录没有成功，请再试一次，或改用邮箱验证码。" : "Sign-in didn't go through. Try again, or use an email code.")
+      : null
+  );
   const [busy, setBusy] = useState(false);
 
   const supabase = supabaseBrowser();
   const demo = !supabase;
+
+  /** 登录后去哪。next 来自 URL，必须过一遍 safeNext 才能用 */
+  const nextPath = () =>
+    safeNext(new URLSearchParams(window.location.search).get("next"), `/${locale}/account`);
 
   async function google() {
     if (!supabase) {
       setMsg(zh ? "演示模式：尚未配置 Supabase。" : "Demo mode: Supabase not configured.");
       return;
     }
+    setBusy(true);
     // 跳回 /auth/callback 换会话，next 指明换完去哪
-    const next = new URLSearchParams(window.location.search).get("next") ?? `/${locale}/account`;
-    await supabase.auth.signInWithOAuth({
+    const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath())}`,
       },
     });
+    if (error) { setMsg(error.message); setBusy(false); }
   }
 
   async function sendCode() {
+    if (!email.includes("@") || busy) return;
     if (!supabase) {
       setMsg(zh ? "演示模式：验证码不会真的发出。" : "Demo mode: no code will be sent.");
       setStage("code");
       return;
     }
     setBusy(true);
-    const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+    const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
     setBusy(false);
     if (error) setMsg(error.message);
-    else { setStage("code"); setMsg(zh ? "验证码已发送，请查收邮件。" : "Code sent. Check your email."); }
+    else { setStage("code"); setMsg(zh ? "验证码已发送，请查收邮件（没看到的话看一下垃圾箱）。" : "Code sent. Check your email — and your spam folder."); }
   }
 
-  async function verify() {
-    if (!supabase) return;
+  async function verify(token = code) {
+    if (!supabase || token.length !== 6 || busy) return;
     setBusy(true);
-    const { error } = await supabase.auth.verifyOtp({ email, token: code, type: "email" });
-    setBusy(false);
-    if (error) { setMsg(error.message); return; }
-    const next = new URLSearchParams(window.location.search).get("next") ?? `/${locale}/account`;
-    window.location.href = next;
+    const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token, type: "email" });
+    if (error) {
+      setBusy(false);
+      setMsg(zh ? "验证码不对或已过期，请重新输入或重发一次。" : "That code is wrong or expired. Re-enter it or send a new one.");
+      return;
+    }
+    window.location.href = nextPath();
   }
 
   return (
@@ -64,44 +86,62 @@ export function LoginForm({ locale }: { locale: Locale }) {
       <div className="section-index">{zh ? "登录" : "sign in"}</div>
       <h1>{zh ? "先认个门" : "Let us know you"}</h1>
       <p className="auth-lede">
-        {zh
-          ? "下单前需要登录，这样收据和取货提醒才发得到你。不用设密码。"
-          : "Sign in before ordering, so your receipt and pickup reminder reach you. No password needed."}
+        {fromOrder
+          ? (zh
+              ? "登录后回到下单页继续结账，你刚才选的数量、时段和联系方式都还在。不用设密码。"
+              : "Sign in and you'll go straight back to checkout — your boxes, pickup time and details are saved. No password needed.")
+          : (zh
+              ? "下单前需要登录，这样收据和取货提醒才发得到你。不用设密码。"
+              : "Sign in before ordering, so your receipt and pickup reminder reach you. No password needed.")}
       </p>
 
-      <button type="button" className="auth-oauth" onClick={google}>
+      <button type="button" className="auth-oauth" onClick={google} disabled={busy}>
         {zh ? "用 Google 账号登录" : "Continue with Google"}
       </button>
 
       <div className="auth-divider">{zh ? "或用邮箱验证码" : "or email a code"}</div>
 
       {stage === "email" ? (
-        <>
+        <form onSubmit={(e) => { e.preventDefault(); void sendCode(); }}>
           <label className="auth-field-label" htmlFor="email">{zh ? "邮箱" : "Email"}</label>
-          <input id="email" type="email" className="field" value={email} autoComplete="email"
+          <input id="email" name="email" type="email" inputMode="email" className="field" value={email}
+            autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            enterKeyHint="send"
             onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
-          <button type="button" className="auth-submit" onClick={sendCode}
-            disabled={!email.includes("@") || busy}>
+          <button type="submit" className="auth-submit" disabled={!email.includes("@") || busy}>
             {busy ? (zh ? "发送中…" : "Sending…") : zh ? "发送验证码" : "Send code"}
           </button>
-        </>
+        </form>
       ) : (
-        <>
+        <form onSubmit={(e) => { e.preventDefault(); void verify(); }}>
           <label className="auth-field-label" htmlFor="code">{zh ? "6 位验证码" : "6-digit code"}</label>
-          <input id="code" inputMode="numeric" maxLength={6} className="field auth-otp" value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
-          <button type="button" className="auth-submit" onClick={verify}
-            disabled={code.length !== 6 || busy || demo}>
-            {zh ? "登录" : "Sign in"}
+          {/* one-time-code：iOS 和 Android 会在键盘上方直接给出邮件里的验证码 */}
+          <input id="code" name="code" inputMode="numeric" pattern="[0-9]*" maxLength={6}
+            autoComplete="one-time-code" enterKeyHint="go" autoFocus
+            className="field auth-otp" value={code}
+            onChange={(e) => {
+              const v = e.target.value.replace(/\D/g, "").slice(0, 6);
+              setCode(v);
+              // 输满 6 位直接验证，手机上少点一下
+              if (v.length === 6) void verify(v);
+            }} />
+          <button type="submit" className="auth-submit" disabled={code.length !== 6 || busy || demo}>
+            {busy ? (zh ? "登录中…" : "Signing in…") : zh ? "登录" : "Sign in"}
           </button>
-          <button type="button" className="link-quiet" style={{ marginTop: 16, background: "none", border: 0 }}
-            onClick={() => { setStage("email"); setMsg(null); }}>
-            {zh ? "换个邮箱" : "Use a different email"}
-          </button>
-        </>
+          <div className="auth-secondary">
+            <button type="button" className="link-quiet" disabled={busy}
+              onClick={() => { setCode(""); void sendCode(); }}>
+              {zh ? "重发验证码" : "Resend code"}
+            </button>
+            <button type="button" className="link-quiet"
+              onClick={() => { setStage("email"); setCode(""); setMsg(null); }}>
+              {zh ? "换个邮箱" : "Use a different email"}
+            </button>
+          </div>
+        </form>
       )}
 
-      {msg && <p className="alert" style={{ color: "inherit", opacity: .75 }}>{msg}</p>}
+      {msg && <p className="alert" style={{ color: "inherit", opacity: .75 }} role="status">{msg}</p>}
 
       <p className="auth-foot">
         {zh

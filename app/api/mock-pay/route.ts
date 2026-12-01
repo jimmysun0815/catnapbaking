@@ -8,6 +8,7 @@ const Body = z.object({
   orderNo: z.string().trim().min(3).max(40),
   outcome: z.enum(["success", "failure"]),
   method: z.enum(MOCK_METHODS).default("card"),
+  locale: z.enum(["zh", "en"]).default("zh"),
 });
 
 /**
@@ -27,7 +28,7 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "invalid request" }, { status: 400 });
   }
-  const { orderNo, outcome, method } = parsed.data;
+  const { orderNo, outcome, method, locale } = parsed.data;
 
   try {
     if (outcome === "success") {
@@ -37,6 +38,7 @@ export async function POST(req: Request) {
         method,
         eventId: `mock:paid:${orderNo}`,
         paymentRef: `mock_${orderNo}`,
+        locale,
       });
       return NextResponse.json({ ok: true, alreadyDone: res.alreadyDone ?? false });
     }

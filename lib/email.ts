@@ -1,6 +1,8 @@
 import { serviceClient } from "./supabase";
 import { formatCents } from "./money";
 import { SITE_URL } from "./site";
+import { fmtSlot } from "./time";
+import type { Locale } from "./types";
 
 /**
  * 邮件走 Resend。
@@ -23,34 +25,24 @@ async function send(to: string, subject: string, html: string) {
   if (!res.ok) throw new Error(`resend ${res.status}: ${await res.text()}`);
 }
 
-/** 品牌收据邮件。Stripe 自带收据要在后台关掉，避免顾客收到两封 */
-export async function sendReceipt(orderId: string) {
-  const db = serviceClient();
-  if (!db) return;
+/** 顾客填的内容要转义后才能拼进 HTML，否则名字里带个 < 就能把邮件排版搞坏 */
+function esc(v: unknown): string {
+  return String(v ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+}
 
-  const { data: order } = await db
-    .from("orders").select("*, order_items(*), batches(*), pickup_slots(*)")
-    .eq("id", orderId).single();
-  if (!order?.contact_email) return;
-
-  const zh = true; // 后续按 profile.locale 决定
-  const items = (order.order_items ?? []) as Array<{
+type OrderRow = {
+  id: string; order_no: string; contact_name: string; contact_email: string;
+  subtotal_cents: number; total_cents: number;
+  order_items?: Array<{
     quantity: number; unit_price_cents: number; variant_name_zh: string; variant_name_en: string;
   }>;
+  batches?: { pickup_address?: string | null; pickup_note_zh?: string | null; pickup_note_en?: string | null } | null;
+  pickup_slots?: { starts_at: string; ends_at: string } | null;
+};
 
-  const rows = items.map((i) =>
-    `<tr>
-       <td style="padding:6px 0">${zh ? i.variant_name_zh : i.variant_name_en} × ${i.quantity}</td>
-       <td style="padding:6px 0;text-align:right">${formatCents(i.unit_price_cents * i.quantity)}</td>
-     </tr>`
-  ).join("");
-
-  const slot = order.pickup_slots;
-  const when = slot
-    ? `${new Date(slot.starts_at).toLocaleString("zh-CN")} – ${new Date(slot.ends_at).toLocaleTimeString("zh-CN")}`
-    : "另行通知";
-
-  const html = `
+function shell(inner: string): string {
+  return `
   <div style="font-family:system-ui,-apple-system,sans-serif;max-width:520px;color:#2A2A26">
     <table role="presentation" style="border-collapse:collapse;margin-bottom:18px">
       <tr>
@@ -64,20 +56,88 @@ export async function sendReceipt(orderId: string) {
         </td>
       </tr>
     </table>
-    <h1 style="font-size:20px;margin:4px 0 16px">感谢下单，${order.contact_name || ""}</h1>
-    <p style="font-size:14px">订单号 <strong>${order.order_no}</strong></p>
-    <table style="width:100%;border-top:1px solid #D9D5CA;border-bottom:1px solid #D9D5CA;font-size:14px;margin:12px 0">
-      ${rows}
-      <tr><td style="padding:8px 0"><strong>合计</strong></td>
-          <td style="padding:8px 0;text-align:right"><strong>${formatCents(order.total_cents)}</strong></td></tr>
-    </table>
-    <p style="font-size:14px"><strong>取货时间</strong><br>${when}</p>
-    <p style="font-size:14px"><strong>取货地点</strong><br>${order.batches?.pickup_address ?? ""}</p>
+    ${inner}
     <p style="font-size:12px;color:#726F68;border-top:1px solid #D9D5CA;padding-top:12px;margin-top:20px">
-      6 个及以上整售，GST 零税率。<br>
       Cat Nap Baking Ltd. · Richmond, British Columbia
     </p>
   </div>`;
+}
 
-  await send(order.contact_email, `订单确认 ${order.order_no} · 不太甜研究所`, html);
+function pickupBlock(order: OrderRow, locale: Locale): string {
+  const zh = locale === "zh";
+  const slot = order.pickup_slots;
+  // 时间一律按店铺时区排。服务器在 UTC，直接 toLocaleString 会差 7–8 小时
+  const when = slot ? fmtSlot(slot.starts_at, slot.ends_at, locale) : (zh ? "另行通知" : "To be confirmed");
+  const note = zh ? order.batches?.pickup_note_zh : order.batches?.pickup_note_en;
+  return `
+    <p style="font-size:14px"><strong>${zh ? "取货时间" : "Pickup time"}</strong><br>${esc(when)}</p>
+    <p style="font-size:14px"><strong>${zh ? "取货地点" : "Pickup location"}</strong><br>${esc(order.batches?.pickup_address ?? "")}</p>
+    ${note ? `<p style="font-size:13px;color:#5d5a52">${esc(note)}</p>` : ""}`;
+}
+
+async function loadOrder(orderId: string): Promise<OrderRow | null> {
+  const db = serviceClient();
+  if (!db) return null;
+  const { data } = await db
+    .from("orders").select("*, order_items(*), batches(*), pickup_slots(*)")
+    .eq("id", orderId).single();
+  return (data as OrderRow) ?? null;
+}
+
+/** 品牌收据邮件。Stripe 自带收据要在后台关掉，避免顾客收到两封 */
+export async function sendReceipt(orderId: string, locale: Locale = "zh") {
+  const order = await loadOrder(orderId);
+  if (!order?.contact_email) return;
+
+  const zh = locale === "zh";
+  const rows = (order.order_items ?? []).map((i) =>
+    `<tr>
+       <td style="padding:6px 0">${esc(zh ? i.variant_name_zh : i.variant_name_en)} × ${i.quantity}</td>
+       <td style="padding:6px 0;text-align:right">${formatCents(i.unit_price_cents * i.quantity, locale)}</td>
+     </tr>`
+  ).join("");
+
+  // 用了券要把折扣单列出来，否则明细加起来和合计对不上
+  const off = Math.max(0, order.subtotal_cents - order.total_cents);
+  const discountRow = off > 0
+    ? `<tr><td style="padding:6px 0;color:#b65f3e">${zh ? "优惠" : "Discount"}</td>
+           <td style="padding:6px 0;text-align:right;color:#b65f3e">−${formatCents(off, locale)}</td></tr>`
+    : "";
+
+  const html = shell(`
+    <h1 style="font-size:20px;margin:4px 0 16px">${zh ? "感谢下单，" : "Thank you, "}${esc(order.contact_name)}</h1>
+    <p style="font-size:14px">${zh ? "订单号" : "Order"} <strong>${esc(order.order_no)}</strong></p>
+    <table style="width:100%;border-top:1px solid #D9D5CA;border-bottom:1px solid #D9D5CA;font-size:14px;margin:12px 0">
+      ${rows}
+      ${discountRow}
+      <tr><td style="padding:8px 0"><strong>${zh ? "合计" : "Total"}</strong></td>
+          <td style="padding:8px 0;text-align:right"><strong>${formatCents(order.total_cents, locale)}</strong></td></tr>
+    </table>
+    ${pickupBlock(order, locale)}
+    <p style="font-size:13px"><a href="${SITE_URL}/${locale}/account" style="color:#b65f3e">${zh ? "查看我的订单" : "View my orders"}</a></p>
+    <p style="font-size:12px;color:#726F68">${zh ? "6 个及以上整售，GST 零税率。" : "Boxes of 6 or more are GST zero-rated."}</p>`);
+
+  await send(
+    order.contact_email,
+    zh ? `订单确认 ${order.order_no} · 不太甜研究所` : `Order confirmed ${order.order_no} · Cat Nap Baking`,
+    html
+  );
+}
+
+/** 取货前一天的提醒 */
+export async function sendPickupReminder(orderId: string, locale: Locale = "zh") {
+  const order = await loadOrder(orderId);
+  if (!order?.contact_email) return;
+  const zh = locale === "zh";
+
+  const html = shell(`
+    <h1 style="font-size:20px;margin:4px 0 16px">${zh ? "明天来取曲奇" : "Your cookies are ready tomorrow"}</h1>
+    <p style="font-size:14px">${zh ? "订单号" : "Order"} <strong>${esc(order.order_no)}</strong>${zh ? "，取货时出示即可。" : " — show it at pickup."}</p>
+    ${pickupBlock(order, locale)}`);
+
+  await send(
+    order.contact_email,
+    zh ? `明天取货提醒 ${order.order_no} · 不太甜研究所` : `Pickup tomorrow ${order.order_no} · Cat Nap Baking`,
+    html
+  );
 }

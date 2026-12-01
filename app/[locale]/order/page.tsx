@@ -8,12 +8,18 @@ import { Countdown, CapacityMeter } from "@/components/BatchStatus";
 import { OrderForm } from "@/components/OrderForm";
 import type { Locale } from "@/lib/types";
 import { getIsTeaser } from "@/lib/site-mode";
+import { cancelOpenOrdersFor } from "@/lib/orders";
 
 // 实时库存，静态化会导致超卖
 export const dynamic = "force-dynamic";
 
-export default async function OrderPage({ params }: { params: Promise<{ locale: string }> }) {
-  const { locale: raw } = await params;
+export default async function OrderPage({
+  params, searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ cancelled?: string; failed?: string }>;
+}) {
+  const [{ locale: raw }, { cancelled, failed }] = await Promise.all([params, searchParams]);
   const locale = raw as Locale;
 
   // 预热期下单相关页面一律回首页
@@ -21,9 +27,28 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
   const zh = locale === "zh";
   const t = content(locale);
 
-  const [batch, products, flavours, user] = await Promise.all([
-    getCurrentBatch(), getProducts(), getFlavours(), getSessionUser(),
+  const user = await getSessionUser();
+
+  // 从 Stripe 结账页退回来（cancel_url 带 cancelled）：立刻把那张没付的单撤掉。
+  // 必须在读库存之前做，否则顾客看到的余量里还扣着他自己刚才占的那几盒，
+  // 占的是最后几盒时甚至会直接看到「已售罄」
+  if (cancelled && user) {
+    const open = await getCurrentBatch();
+    if (open) {
+      await cancelOpenOrdersFor(user.id, open.id)
+        .catch((e) => console.error("[order] 撤销未付款订单失败", e));
+    }
+  }
+
+  const [batch, products, flavours] = await Promise.all([
+    getCurrentBatch(), getProducts(), getFlavours(),
   ]);
+
+  const notice = cancelled || failed
+    ? (zh
+        ? "这一单还没有付款，名额已经释放。你选的内容还在，确认后可以重新结账。"
+        : "That order wasn't paid, so the spot has been released. Your selections are still here — check out again when you're ready.")
+    : null;
   const nav = user ? { name: user.name, email: user.email, isAdmin: user.isAdmin } : null;
   const product = products[0];
 
@@ -52,7 +77,7 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
   const prices = Object.fromEntries(product.variants.map((v) => [v.id, effectivePrice(batch, v)]));
 
   return shell(
-    <section className="page-shell">
+    <section className="page-shell order-page">
       <div className="page-head">
         <div>
           <div className="section-index">{zh ? "本期开单" : "this week"}</div>
@@ -82,6 +107,7 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
         flavours={flavours}
         prices={prices}
         signedIn={!!user}
+        notice={notice}
         prefill={{ name: user?.name ?? "", phone: user?.phone ?? "", email: user?.email ?? "" }}
         t={{
           subtotal: t.order.subtotal, pickTime: t.order.pickTime,

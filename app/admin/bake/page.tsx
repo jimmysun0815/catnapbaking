@@ -1,5 +1,6 @@
 import { getCurrentBatch, getOrders } from "@/lib/data";
 import { requireAdmin } from "@/lib/admin-guard";
+import { fmtTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -30,8 +31,7 @@ export default async function BakeSheet() {
   const bySlot = new Map<string, number>();
   for (const o of orders) if (o.slot_id) bySlot.set(o.slot_id, (bySlot.get(o.slot_id) ?? 0) + 1);
 
-  const hhmm = (iso: string) =>
-    new Date(iso).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+  const hhmm = (iso: string) => fmtTime(iso, "zh");
 
   return (
     <>

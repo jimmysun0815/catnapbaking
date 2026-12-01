@@ -36,10 +36,15 @@ export async function POST(req: Request) {
 
   try {
     switch (event.type) {
-      case "checkout.session.completed": {
+      // 即时到账的方式（卡、微信、支付宝）走 completed；
+      // 延迟到账的方式先 completed（payment_status=unpaid），到账后再推 async_payment_succeeded
+      case "checkout.session.completed":
+      case "checkout.session.async_payment_succeeded": {
         const session = event.data.object;
         const orderNo = session.metadata?.order_no;
         if (!orderNo) break;
+        // 钱没到账就不能标成已付款。等 async_payment_succeeded 再处理
+        if (session.payment_status === "unpaid") break;
         await markOrderPaid({
           orderNo,
           method: session.payment_method_types?.[0] ?? "card",
@@ -54,12 +59,15 @@ export async function POST(req: Request) {
             phone: session.customer_details?.phone ?? undefined,
             email: session.customer_details?.email ?? undefined,
           },
+          locale: session.metadata?.locale === "en" ? "en" : "zh",
+          moneyReceived: true,
         });
         break;
       }
 
-      case "checkout.session.expired": {
-        // 30 分钟未付款，释放名额
+      case "checkout.session.expired":
+      case "checkout.session.async_payment_failed": {
+        // 30 分钟未付款或延迟付款失败，释放名额
         const orderNo = event.data.object.metadata?.order_no;
         if (orderNo) await releaseOrderHold(orderNo, "expired");
         break;

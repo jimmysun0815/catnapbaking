@@ -50,14 +50,19 @@ export async function getCurrentBatch(): Promise<Batch | null> {
     db.from("batch_prices").select("variant_id, price_cents").eq("batch_id", batch.id),
   ]);
 
-  // 每个时段已占用的订单数
+  // 每个时段已占用的订单数。和 batch_usage 同一口径：已付款的，
+  // 加上还在锁定窗口内的未付款单。只数已付款的话，最后一个位置会被
+  // 同时在结账的几个人都看成「还有位」
   const { data: slotCounts } = await db
-    .from("orders").select("slot_id").eq("batch_id", batch.id)
-    .in("status", ["paid", "packed", "picked_up", "no_show"]);
+    .from("orders").select("slot_id, status, expires_at").eq("batch_id", batch.id)
+    .in("status", ["paid", "packed", "picked_up", "no_show", "pending"]);
 
+  const now = Date.now();
   const taken = new Map<string, number>();
   for (const row of slotCounts ?? []) {
-    if (row.slot_id) taken.set(row.slot_id, (taken.get(row.slot_id) ?? 0) + 1);
+    if (!row.slot_id) continue;
+    if (row.status === "pending" && !(row.expires_at && new Date(row.expires_at).getTime() > now)) continue;
+    taken.set(row.slot_id, (taken.get(row.slot_id) ?? 0) + 1);
   }
 
   return {

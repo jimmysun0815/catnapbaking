@@ -6,6 +6,7 @@ import { getOrderByNo } from "@/lib/orders";
 import { usingDemoData } from "@/lib/data";
 import type { Locale } from "@/lib/types";
 import { getIsTeaser } from "@/lib/site-mode";
+import { fmtSlot } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -42,11 +43,7 @@ export default async function PayPage({
   );
 
   const slot = order?.pickup_slots;
-  const pickup = slot
-    ? `${new Date(slot.starts_at).toLocaleString(locale === "zh" ? "zh-CN" : "en-CA", {
-        month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
-      })}`
-    : null;
+  const pickup = slot ? fmtSlot(slot.starts_at, slot.ends_at, locale) : null;
 
   return (
     <PageShell locale={locale}>

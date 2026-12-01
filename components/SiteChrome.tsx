@@ -66,6 +66,11 @@ export function Header({
         {!isTeaser && (
           <Link href={`/${locale}/account`} className="nav-extra" onClick={() => setOpen(false)}>{t.nav.account}</Link>
         )}
+        {/* 手机顶栏放不下登录和语言切换（会挤成竖排、把菜单按钮顶出屏幕），窄屏时收进菜单 */}
+        {!isTeaser && !user && (
+          <Link href={`/${locale}/login`} className="nav-narrow" onClick={() => setOpen(false)}>{t.nav.login}</Link>
+        )}
+        <Link href={`/${other}`} className="nav-narrow" onClick={() => setOpen(false)}>{zh ? "English" : "中文"}</Link>
       </nav>
 
       <div className="nav-actions">
@@ -100,7 +105,8 @@ export function Header({
           </Link>
         )}
 
-        <button className="menu-button" onClick={() => setOpen((v) => !v)} aria-label={zh ? "打开菜单" : "Open menu"}>
+        <button className="menu-button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
+          aria-label={open ? (zh ? "关闭菜单" : "Close menu") : (zh ? "打开菜单" : "Open menu")}>
           {open ? <X size={21} /> : <Menu size={21} />}
         </button>
       </div>

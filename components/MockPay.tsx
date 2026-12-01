@@ -34,7 +34,7 @@ export function MockPay({
       const res = await fetch("/api/mock-pay", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ orderNo, outcome, method }),
+        body: JSON.stringify({ orderNo, outcome, method, locale }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "failed");

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getIsTeaser } from "@/lib/site-mode";
 import { getCurrentBatch, getProducts, effectivePrice } from "@/lib/data";
-import { previewCoupon, COUPON_MESSAGE } from "@/lib/coupons";
+import { previewCoupon, couponMessage } from "@/lib/coupons";
 
 /**
  * 下单页输入券码时的实时校验。只读，不占用次数。
@@ -13,6 +13,7 @@ import { previewCoupon, COUPON_MESSAGE } from "@/lib/coupons";
  */
 const Body = z.object({
   code: z.string().trim().min(1).max(40),
+  locale: z.enum(["zh", "en"]).optional(),
   items: z.array(z.object({
     variantId: z.string(),
     quantity: z.number().int().positive().max(50),
@@ -26,7 +27,7 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ ok: false, message: "请求有误" }, { status: 400 });
   }
-  const { code, items } = parsed.data;
+  const { code, items, locale = "zh" } = parsed.data;
 
   const [batch, products] = await Promise.all([getCurrentBatch(), getProducts()]);
   const variants = products.flatMap((p) => p.variants);
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
   const r = await previewCoupon(code, subtotal);
   return NextResponse.json({
     ok: r.ok,
-    message: COUPON_MESSAGE[r.reason],
+    message: couponMessage(r.reason, locale),
     discount: r.discountCents,
     subtotal,
     total: Math.max(subtotal - r.discountCents, 0),

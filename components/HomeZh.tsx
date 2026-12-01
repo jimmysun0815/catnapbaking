@@ -9,6 +9,7 @@ import { CatMarkLarge } from "@/components/BrandMark";
 import { Waitlist } from "@/components/Waitlist";
 import { getIsTeaser } from "@/lib/site-mode";
 import type { Batch, Flavour, Product } from "@/lib/types";
+import { fmtSlot } from "@/lib/time";
 
 /**
  * 中文首页 = 安静的茶室编辑感。
@@ -39,9 +40,7 @@ export async function HomeZh({
   const firstSlot = batch?.slots[0];
 
   const slotWindow = firstSlot
-    ? `${new Date(firstSlot.starts_at).toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" })} ` +
-      `${new Date(firstSlot.starts_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}` +
-      `–${new Date(batch!.slots[batch!.slots.length - 1].ends_at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}`
+    ? fmtSlot(firstSlot.starts_at, batch!.slots[batch!.slots.length - 1].ends_at, "zh")
     : "开单后公布";
 
   return (

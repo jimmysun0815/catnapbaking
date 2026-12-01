@@ -35,7 +35,25 @@ export const COUPON_MESSAGE: Record<CouponReason, string> = {
   unavailable: "暂时无法校验优惠码，请稍后再试",
 };
 
-type RpcRow = { ok: boolean; reason: string; coupon_id: string | null; discount_cents: number };
+const COUPON_MESSAGE_EN: Record<CouponReason, string> = {
+  ok: "Applied",
+  not_found: "That code isn't valid",
+  inactive: "That code isn't valid",
+  not_started: "That code isn't active yet",
+  expired: "That code has expired",
+  used_up: "That code has reached its limit",
+  below_min: "Your order doesn't meet the minimum for that code",
+  order_already_has_coupon: "Only one code per order",
+  unavailable: "Couldn't check the code right now. Please try again",
+};
+
+/** 英文页不该弹出中文提示 */
+export function couponMessage(reason: CouponReason, locale: "zh" | "en" = "zh"): string {
+  return (locale === "en" ? COUPON_MESSAGE_EN : COUPON_MESSAGE)[reason]
+    ?? (locale === "en" ? COUPON_MESSAGE_EN : COUPON_MESSAGE).unavailable;
+}
+
+type RpcRow ={ ok: boolean; reason: string; coupon_id: string | null; discount_cents: number };
 
 function toResult(row: RpcRow | undefined): CouponResult {
   if (!row) return { ok: false, reason: "unavailable", couponId: null, discountCents: 0 };

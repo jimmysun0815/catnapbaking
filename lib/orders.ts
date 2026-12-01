@@ -1,7 +1,8 @@
 import { serviceClient } from "./supabase";
 import { effectivePrice } from "./data";
 import { sendReceipt } from "./email";
-import type { Batch, Variant } from "./types";
+import { stripe } from "./stripe";
+import type { Batch, Locale, Variant } from "./types";
 import { readAttribution } from "./attribution-server";
 
 /**
@@ -18,6 +19,16 @@ export function newOrderNo(): string {
   const d = new Date();
   const ym = `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, "0")}`;
   return `CN-${ym}-${Math.floor(Math.random() * 9000 + 1000)}`;
+}
+
+/** 占着名额的状态：已付款的，加上还在锁定窗口内的未付款单 */
+export const PAID_STATUSES = ["paid", "packed", "picked_up", "no_show"] as const;
+
+/** 建单后复核发现名额已被别人占走。调用方据此给顾客一个明确的说法 */
+export class OrderRejected extends Error {
+  constructor(public code: "not enough capacity" | "slot unavailable", public remaining?: number) {
+    super(code);
+  }
 }
 
 export type Contact = { name: string; phone: string; email: string; giftMessage?: string | null };
@@ -56,37 +67,50 @@ export async function createPendingOrder(args: {
 
   // 单价永远由服务端算，不信任浏览器传来的金额
   const subtotal = lines.reduce((sum, l) => sum + effectivePrice(batch, l.variant) * l.quantity, 0);
-  const orderNo = newOrderNo();
+  const firstOrderNo = newOrderNo();
   const expiresAt = new Date(Date.now() + HOLD_MINUTES * 60_000);
 
   const db = serviceClient();
-  if (!db) return { orderNo, orderId: null, subtotal, expiresAt };
+  if (!db) return { orderNo: firstOrderNo, orderId: null, subtotal, expiresAt };
 
   // 流量归因。和 channel 不是一回事：channel 是销售渠道（web/wechat/b2b），
   // 这里记的是顾客怎么找到我们的
   const attr = await readAttribution();
 
-  const { data, error } = await db.from("orders").insert({
-    ...attr,
-    order_no: orderNo,
-    batch_id: batch.id,
-    slot_id: slotId,
-    profile_id: profileId,
-    contact_name: contact.name,
-    contact_phone: contact.phone,
-    contact_email: contact.email,
-    gift_message: contact.giftMessage ?? null,
-    status: "pending",
-    channel,
-    subtotal_cents: subtotal,
-    total_cents: subtotal,
-    expires_at: expiresAt.toISOString(),
-  }).select("id").single();
-  if (error) throw new Error(error.message);
+  // 订单号是「年月 + 4 位随机数」，一个月里单量上百就有可观的撞号概率。
+  // 撞了唯一索引就换一个号重试，而不是让顾客看到一条数据库报错
+  let orderNo = firstOrderNo;
+  let data: { id: string } | null = null;
+  for (let attempt = 0; attempt < 6 && !data; attempt++) {
+    const res = await db.from("orders").insert({
+      ...attr,
+      order_no: orderNo,
+      batch_id: batch.id,
+      slot_id: slotId,
+      profile_id: profileId,
+      contact_name: contact.name,
+      contact_phone: contact.phone,
+      contact_email: contact.email,
+      gift_message: contact.giftMessage ?? null,
+      status: "pending",
+      channel,
+      subtotal_cents: subtotal,
+      total_cents: subtotal,
+      expires_at: expiresAt.toISOString(),
+    }).select("id").single();
+    if (!res.error) { data = res.data; break; }
+    if (res.error.code !== "23505") throw new Error(res.error.message);
+    orderNo = newOrderNo();
+  }
+  if (!data) throw new Error("could not allocate an order number");
+  const orderId = data.id;
+
+  const cancel = () => db.from("orders")
+    .update({ status: "cancelled", expires_at: null }).eq("id", orderId);
 
   const { error: itemErr } = await db.from("order_items").insert(
     lines.map((l) => ({
-      order_id: data.id,
+      order_id: orderId,
       variant_id: l.variant.id,
       flavour_id: l.flavourId,
       quantity: l.quantity,
@@ -96,9 +120,37 @@ export async function createPendingOrder(args: {
       cookie_count: l.variant.cookie_count,
     }))
   );
-  if (itemErr) throw new Error(itemErr.message);
+  if (itemErr) {
+    await cancel();   // 别留一张没有明细的空单
+    throw new Error(itemErr.message);
+  }
 
-  return { orderNo, orderId: data.id, subtotal, expiresAt };
+  // 建单后复核。validateOrder 是「先查后写」，开单那一刻两个人同时抢最后一盒，
+  // 两边查到的都是「还有 1 盒」，都会建单成功。这里把自己这单算进去再数一遍，
+  // 超了就撤回自己。最坏情况是两边都撤、都被请去重试，但绝不会超卖
+  const slot = batch.slots.find((s) => s.id === slotId);
+  const [{ data: usage }, { data: slotOrders }] = await Promise.all([
+    db.from("batch_usage").select("boxes_taken").eq("batch_id", batch.id).maybeSingle(),
+    db.from("orders").select("id, status, expires_at").eq("slot_id", slotId)
+      .in("status", [...PAID_STATUSES, "pending"]),
+  ]);
+  const now = Date.now();
+  const slotTaken = (slotOrders ?? []).filter((o) =>
+    o.status !== "pending" || (o.expires_at && new Date(o.expires_at).getTime() > now)
+  ).length;
+
+  if (usage && usage.boxes_taken > batch.capacity_boxes) {
+    await cancel();
+    const mine = lines.reduce((n, l) => n + l.quantity, 0);
+    throw new OrderRejected("not enough capacity",
+      Math.max(0, batch.capacity_boxes - (usage.boxes_taken - mine)));
+  }
+  if (slot && slotTaken > slot.max_orders) {
+    await cancel();
+    throw new OrderRejected("slot unavailable");
+  }
+
+  return { orderNo, orderId, subtotal, expiresAt };
 }
 
 /** 幂等闸门：同一个支付事件只处理一次 */
@@ -111,6 +163,13 @@ async function claimEvent(id: string, type: string): Promise<boolean> {
   throw new Error(error.message);
 }
 
+/** 认领失败后放回去，Stripe 重推时才会真的重试 */
+async function unclaimEvent(id: string): Promise<void> {
+  const db = serviceClient();
+  if (!db) return;
+  await db.from("payment_events").delete().eq("id", id);
+}
+
 /** 付款成功。只把仍在 pending 的订单推到 paid，避免覆盖已处理的单 */
 export async function markOrderPaid(args: {
   orderNo: string;
@@ -120,10 +179,17 @@ export async function markOrderPaid(args: {
   paymentIntentRef?: string | null;
   totalCents?: number | null;
   contact?: Partial<Contact>;
+  /** 收据用哪种语言发。不传按中文 */
+  locale?: Locale;
+  /**
+   * 钱已经真的收到了（Stripe webhook）。这时哪怕订单已经被标成过期/取消，
+   * 也要认这笔付款 —— 收了钱却没有订单，比多卖一盒严重得多。
+   */
+  moneyReceived?: boolean;
 }): Promise<{ ok: boolean; alreadyDone?: boolean }> {
   const {
     orderNo, method, eventId, paymentRef = null, paymentIntentRef = null,
-    totalCents = null, contact,
+    totalCents = null, contact, locale = "zh", moneyReceived = false,
   } = args;
 
   if (!(await claimEvent(eventId, "payment.succeeded"))) return { ok: true, alreadyDone: true };
@@ -131,38 +197,93 @@ export async function markOrderPaid(args: {
   const db = serviceClient();
   if (!db) return { ok: true };
 
-  const patch: Record<string, unknown> = {
-    status: "paid",
-    paid_at: new Date().toISOString(),
-    payment_method: method,
-    payment_ref: paymentRef,
-    payment_intent_ref: paymentIntentRef,
-    expires_at: null,          // 已付款，不再受锁定过期影响
-  };
-  if (totalCents != null) patch.total_cents = totalCents;
-  if (contact?.name) patch.contact_name = contact.name;
-  if (contact?.phone) patch.contact_phone = contact.phone;
-  if (contact?.email) patch.contact_email = contact.email;
+  try {
+    const patch: Record<string, unknown> = {
+      status: "paid",
+      paid_at: new Date().toISOString(),
+      payment_method: method,
+      payment_ref: paymentRef,
+      payment_intent_ref: paymentIntentRef,
+      expires_at: null,          // 已付款，不再受锁定过期影响
+    };
+    if (totalCents != null) patch.total_cents = totalCents;
+    if (contact?.name) patch.contact_name = contact.name;
+    if (contact?.phone) patch.contact_phone = contact.phone;
+    if (contact?.email) patch.contact_email = contact.email;
 
-  const { data, error } = await db.from("orders")
-    .update(patch).eq("order_no", orderNo).eq("status", "pending").select("id");
-  if (error) throw new Error(error.message);
-  if (!data?.length) return { ok: true, alreadyDone: true };
+    let { data, error } = await db.from("orders")
+      .update(patch).eq("order_no", orderNo).eq("status", "pending").select("id");
+    if (error) throw new Error(error.message);
 
-  await sendReceipt(data[0].id).catch((e) => console.error("[receipt] failed", e));
-  return { ok: true };
+    if (!data?.length && moneyReceived) {
+      // 名额已释放但钱到账了：把单救回来，并在日志里留痕，店主需要知道这一单可能超出产能
+      ({ data, error } = await db.from("orders")
+        .update(patch).eq("order_no", orderNo).in("status", ["expired", "cancelled"]).select("id"));
+      if (error) throw new Error(error.message);
+      if (data?.length) console.error("[orders] 已释放的订单收到了付款，已恢复为 paid，请核对产能", orderNo);
+    }
+    if (!data?.length) {
+      if (moneyReceived) console.error("[orders] 收到付款但找不到可更新的订单", orderNo, eventId);
+      return { ok: true, alreadyDone: true };
+    }
+
+    await sendReceipt(data[0].id, locale).catch((e) => console.error("[receipt] failed", e));
+    return { ok: true };
+  } catch (e) {
+    // 之前是先认领事件再干活：中途出错返回 500，Stripe 重推时却被幂等闸门当成
+    // 「已处理」直接放过，这一单就永远停在 pending。失败了要把认领撤掉
+    await unclaimEvent(eventId).catch(() => {});
+    throw e;
+  }
 }
 
-/** 付款失败或超时：释放名额 */
+/** 付款失败或超时：释放名额，并把用掉的券还回去 */
 export async function releaseOrderHold(
   orderNo: string, status: "expired" | "cancelled" = "expired"
-): Promise<void> {
+): Promise<boolean> {
   const db = serviceClient();
-  if (!db) return;
-  const { error } = await db.from("orders")
+  if (!db) return false;
+  const { data, error } = await db.from("orders")
     .update({ status, expires_at: null })
-    .eq("order_no", orderNo).eq("status", "pending");   // 只动仍在 pending 的
+    .eq("order_no", orderNo).eq("status", "pending")   // 只动仍在 pending 的
+    .select("id");
   if (error) throw new Error(error.message);
+  if (!data?.length) return false;
+
+  // 需要 010_coupon_release 迁移。没跑迁移时只是券不归还，不影响释放名额
+  const { error: rpcErr } = await db.rpc("coupon_release", { p_order_id: data[0].id });
+  if (rpcErr) console.error("[coupon] 归还失败（是否已执行 010_coupon_release.sql？）", orderNo, rpcErr.message);
+  return true;
+}
+
+/**
+ * 顾客回到下单页重新下单时，把他在这一期还挂着的未付款单全部撤掉。
+ *
+ * 不撤的话：顾客从 Stripe 结账页点返回想改个数量，原来那单还占着名额 30 分钟。
+ * 再下一单就占了双份；如果他占的正好是最后几盒，回来看到的直接是「已售罄」。
+ */
+export async function cancelOpenOrdersFor(profileId: string, batchId: string): Promise<number> {
+  const db = serviceClient();
+  if (!db) return 0;
+  const { data } = await db.from("orders")
+    .select("order_no, payment_ref")
+    .eq("profile_id", profileId).eq("batch_id", batchId).eq("status", "pending");
+
+  let released = 0;
+  const s = stripe();
+  for (const o of data ?? []) {
+    if (s && typeof o.payment_ref === "string" && o.payment_ref.startsWith("cs_")) {
+      try {
+        // 让结账页失效，顾客在另一个标签页也没法再为这张旧单付款
+        await s.checkout.sessions.expire(o.payment_ref);
+      } catch {
+        // 失效不了通常意味着已经付完、webhook 还在路上。这张单不能撤
+        continue;
+      }
+    }
+    if (await releaseOrderHold(o.order_no, "cancelled")) released++;
+  }
+  return released;
 }
 
 /**

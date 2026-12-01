@@ -3,6 +3,7 @@ import { serviceClient } from "@/lib/supabase";
 import { BatchForm } from "@/components/BatchForm";
 import { BatchStatusButtons } from "@/components/BatchStatusButtons";
 import { requireAdmin } from "@/lib/admin-guard";
+import { fmtDateTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -49,8 +50,8 @@ export default async function BatchesAdmin() {
                       {STATUS_LABEL[b.status] ?? b.status}
                     </span>
                   </td>
-                  <td>{new Date(b.opens_at).toLocaleString("zh-CN")}</td>
-                  <td>{new Date(b.closes_at).toLocaleString("zh-CN")}</td>
+                  <td>{fmtDateTime(b.opens_at, "zh")}</td>
+                  <td>{fmtDateTime(b.closes_at, "zh")}</td>
                   <td className="num">{b.capacity_boxes}</td>
                   <td className="num">{b.pickup_slots?.length ?? 0}</td>
                   <td><BatchStatusButtons id={b.id} status={b.status} /></td>

@@ -741,3 +741,101 @@ img { max-width: 100%; }
 .en-waitlist .waitlist-done h3 { font-family: "Space Grotesk", sans-serif; font-weight: 600; }
 .waitlist-done p { color: #6c5042; font-size: 14px; line-height: 1.9; margin: 10px 0 0; }
 .en-waitlist .waitlist-done p { color: #6a6170; }
+
+/* ---------------------------------------------------------- 下单流程：表单细节 */
+.form-section { border: 0; margin: 44px 0 0; min-width: 0; padding: 0; }
+.slot-input { height: 1px; opacity: 0; position: absolute; width: 1px; }
+.slot:has(.slot-input:focus-visible) { outline: 2px solid currentColor; outline-offset: 3px; }
+.field[aria-invalid="true"] { border-color: #a8433a; }
+.en-site .field[aria-invalid="true"] { border-color: #ff9b86; }
+.field-error { color: #a8433a; font-size: 12px; line-height: 1.6; margin: 6px 0 0; }
+.en-site .field-error { color: #ff9b86; }
+/* 连点加减号时别触发双击缩放 */
+.stepper button, .slot, .summary-cta, .checkout-bar-cta, .coupon-apply { touch-action: manipulation; }
+
+/* 信息没填完时按钮仍然可点（会带顾客去缺的那一栏），用描边样式表示「还差一步」 */
+.summary-cta.is-waiting:not(:disabled), .checkout-bar-cta.is-waiting:not(:disabled) { background: transparent; box-shadow: inset 0 0 0 1px #b65f3e; color: #b65f3e; }
+.summary-cta.is-waiting:hover:not(:disabled) { background: rgba(182,95,62,.08); }
+.en-site .summary-cta.is-waiting:not(:disabled), .en-site .checkout-bar-cta.is-waiting:not(:disabled) { background: transparent; box-shadow: inset 0 0 0 1px #ef7159; color: #ef7159; }
+
+/* 英文站是深色底，优惠码区之前沿用了浅色站的颜色，按钮和提示几乎看不见 */
+.en-site .coupon-box { border-color: rgba(243,238,223,.16); }
+.en-site .coupon-box label { color: #b8b6bf; }
+.en-site .coupon-apply { background: #f3c77c; color: #171629; }
+.en-site .coupon-ok { color: #a6d6a0; }
+.en-site .coupon-bad { color: #ff9b86; }
+.en-site .summary-line { color: #b8b6bf; }
+.en-site .summary-line-off { color: #f2c879; }
+
+.success-summary { margin: 0 auto 34px; text-align: left; }
+.success-summary .pay-row b { text-align: right; }
+.auth-oauth:disabled { cursor: not-allowed; opacity: .5; }
+.auth-secondary { display: flex; gap: 20px; justify-content: space-between; margin-top: 12px; }
+.auth-secondary button { background: none; border: 0; padding: 10px 0; }
+.history-status { color: #b65f3e; letter-spacing: .04em; }
+.en-site .history-status { color: #f2c879; }
+
+/* 窄屏专用的菜单项，桌面端隐藏 */
+.nav-narrow { display: none; }
+
+/* 手机端吸底结账条。桌面端合计在右侧栏里一直可见，不需要 */
+.checkout-bar { display: none; }
+
+@media (max-width: 1100px) {
+  /* 时段两列排：一列一个的话，五六个时段要划好几屏才到联系方式 */
+  .slot-grid { gap: 10px; grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 1000px) {
+  .checkout-bar { backdrop-filter: blur(12px); background: rgba(245,240,230,.96); border-top: 1px solid rgba(51,36,30,.16); bottom: 0; display: block; left: 0; padding: 10px 20px calc(10px + env(safe-area-inset-bottom)); position: fixed; right: 0; z-index: 30; }
+  .en-site .checkout-bar { background: rgba(22,24,42,.96); border-color: rgba(243,238,223,.18); }
+  .checkout-bar-row { align-items: center; display: flex; gap: 14px; justify-content: space-between; }
+  .checkout-bar-total { display: grid; gap: 2px; min-width: 0; }
+  .checkout-bar-total strong { font-family: "Noto Serif SC", serif; font-size: 24px; font-weight: 500; letter-spacing: -.03em; line-height: 1.1; }
+  .en-site .checkout-bar-total strong { font-family: "Space Grotesk", sans-serif; font-weight: 600; }
+  .checkout-bar-total span { color: #8a6853; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .en-site .checkout-bar-total span { color: #b8b6bf; }
+  .checkout-bar-cta { background: #b65f3e; border: 0; color: #fff6eb; flex: none; font-size: 14px; letter-spacing: .04em; min-height: 48px; padding: 0 22px; }
+  .en-site .checkout-bar-cta { background: #ef7159; color: #16182a; }
+  .checkout-bar-cta:disabled { opacity: .6; }
+  .checkout-bar-error { color: #a8433a; font-size: 12px; line-height: 1.6; margin: 0 0 8px; }
+  .en-site .checkout-bar-error { color: #ff9b86; }
+  /* 吸底条已经有按钮和报错，侧栏里的那份在手机上是重复的 */
+  .summary .summary-cta, .summary > .alert[role="alert"] { display: none; }
+  /* 给吸底条让出位置，别挡住页脚最后一行 */
+  .site:has(.checkout-bar) .footer { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 680px) {
+  /* 顶栏只留 logo、下单按钮、菜单。登录和语言切换收进菜单 */
+  .nav-actions { gap: 8px; }
+  .nav-actions .nav-user-link, .nav-actions .nav-user, .nav-actions .language-toggle { display: none; }
+  .nav-narrow { display: block; }
+  .order-button { gap: 8px; padding: 11px 14px; }
+  .menu-button { margin-right: -8px; padding: 10px; }
+  .nav nav a { font-size: 14px; padding: 4px 0; }
+
+  /* iOS Safari 对小于 16px 的输入框会在聚焦时自动放大整页，填完还不缩回去 */
+  .field:not(.auth-otp) { font-size: 16px; }
+
+  /* 触控目标不小于 44px */
+  .stepper { gap: 6px; }
+  .stepper button { height: 44px; width: 44px; }
+  .variant-head { gap: 10px; }
+  .variant-controls { gap: 12px; margin-left: auto; }
+  .variant-price { font-size: 20px; }
+  .coupon-apply { font-size: 14px; min-width: 68px; }
+
+  .order-grid { gap: 36px; margin-top: 36px; }
+  .form-section { margin-top: 38px; }
+  .slot { padding: 14px 12px; }
+  .slot-time { font-size: 16px; white-space: nowrap; }
+  .summary { padding: 22px 18px; }
+  .page-head h1 { font-size: 30px; }
+
+  .auth-shell { padding: 44px 20px 72px; }
+  .auth-shell h1, .success-shell h1 { font-size: 30px; }
+  .success-shell { padding: 48px 20px 80px; }
+  .success-seal { height: 92px; margin-bottom: 26px; width: 92px; }
+  .pay-row { gap: 14px; }
+}

@@ -2,6 +2,7 @@ import { serviceClient } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin-guard";
 import { marketingBlockers } from "@/lib/marketing";
 import { CampaignComposer } from "@/components/CampaignComposer";
+import { fmtDateTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -84,7 +85,7 @@ export default async function CampaignsAdmin() {
                         {r.failed_count}
                       </td>
                       <td style={{ color: "#826b5a", fontSize: 12 }}>
-                        {new Date(r.sent_at ?? r.created_at).toLocaleString("zh-CN")}
+                        {fmtDateTime(r.sent_at ?? r.created_at, "zh")}
                       </td>
                       <td><span className={`pill ${st.cls}`}>{st.label}</span></td>
                     </tr>

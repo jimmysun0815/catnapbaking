@@ -1,6 +1,7 @@
 import { serviceClient } from "@/lib/supabase";
 import { getSiteMode } from "@/lib/site-mode";
 import { requireAdmin } from "@/lib/admin-guard";
+import { fmtDateTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -77,7 +78,7 @@ export default async function WaitlistAdmin() {
                   <td style={{ color: "#826b5a" }}>{r.locale === "zh" ? "中文" : "English"}</td>
                   <td style={{ color: "#826b5a" }}>{r.source ?? "—"}</td>
                   <td style={{ color: "#826b5a" }}>
-                    {new Date(r.consented_at).toLocaleString("zh-CN")}
+                    {fmtDateTime(r.consented_at, "zh")}
                   </td>
                   <td>
                     {r.unsubscribed_at ? (

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { serviceClient } from "@/lib/supabase";
 import { isAdminRequest } from "@/lib/admin-guard";
+import { shopWallToDate } from "@/lib/time";
 
 const Body = z.object({
   name_zh: z.string().trim().min(1).max(80),
@@ -44,7 +45,14 @@ export async function POST(req: Request) {
   }
   const b = parsed.data;
 
-  if (new Date(b.closes_at) <= new Date(b.opens_at)) {
+  // 后台填的都是店铺当地时间。不能交给 new Date() 去猜：
+  // 线上服务器在 UTC，会把「10:00 开单」理解成温哥华凌晨 3 点
+  const opensAt = shopWallToDate(b.opens_at);
+  const closesAt = shopWallToDate(b.closes_at);
+  if (Number.isNaN(opensAt.getTime()) || Number.isNaN(closesAt.getTime())) {
+    return NextResponse.json({ error: "开单或截单时间格式不对" }, { status: 400 });
+  }
+  if (closesAt <= opensAt) {
     return NextResponse.json({ error: "截单时间必须晚于开单时间" }, { status: 400 });
   }
 
@@ -52,8 +60,8 @@ export async function POST(req: Request) {
     name_zh: b.name_zh,
     name_en: b.name_en,
     status: b.open_now ? "open" : "draft",
-    opens_at: new Date(b.opens_at).toISOString(),
-    closes_at: new Date(b.closes_at).toISOString(),
+    opens_at: opensAt.toISOString(),
+    closes_at: closesAt.toISOString(),
     capacity_boxes: b.capacity_boxes,
     pickup_address: b.pickup_address,
     pickup_note_zh: b.pickup_note_zh || null,
@@ -63,9 +71,7 @@ export async function POST(req: Request) {
 
   // 生成自取时段
   const slots = Array.from({ length: b.slot_count }, (_, i) => {
-    const start = new Date(`${b.pickup_date}T00:00:00`);
-    start.setHours(b.slot_start_hour, 0, 0, 0);
-    start.setMinutes(start.getMinutes() + i * b.slot_minutes);
+    const start = shopWallToDate(b.pickup_date, b.slot_start_hour * 60 + i * b.slot_minutes);
     const end = new Date(start.getTime() + b.slot_minutes * 60_000);
     return {
       batch_id: batch.id,

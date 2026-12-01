@@ -2,6 +2,7 @@ import { requireAdmin } from "@/lib/admin-guard";
 import { getSiteMode, envSiteMode } from "@/lib/site-mode";
 import { serviceClient } from "@/lib/supabase";
 import { SiteModeToggle } from "@/components/SiteModeToggle";
+import { fmtDateTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ export default async function SettingsAdmin() {
 
       {row?.updated_at && (
         <p className="admin-foot-note">
-          上次切换：{new Date(row.updated_at).toLocaleString("zh-CN")}
+          上次切换：{fmtDateTime(row.updated_at, "zh")}
         </p>
       )}
 

@@ -4,11 +4,14 @@ import { normalizeSiteUrl } from "@/lib/site";
 import { z } from "zod";
 import { stripe, stripeConfigured, INTEGRATION_ID } from "@/lib/stripe";
 import { getCurrentBatch, getProducts, effectivePrice } from "@/lib/data";
-import { createPendingOrder, validateOrder, releaseOrderHold, HOLD_MINUTES } from "@/lib/orders";
+import {
+  createPendingOrder, validateOrder, releaseOrderHold, cancelOpenOrdersFor,
+  OrderRejected, HOLD_MINUTES,
+} from "@/lib/orders";
 import { serviceClient } from "@/lib/supabase";
 import { getSessionUser } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/supabase";
-import { redeemCoupon, COUPON_MESSAGE } from "@/lib/coupons";
+import { redeemCoupon, couponMessage } from "@/lib/coupons";
 
 const Body = z.object({
   locale: z.enum(["zh", "en"]),
@@ -48,6 +51,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "login required", loginRequired: true }, { status: 401 });
   }
 
+  // 先把这位顾客在本期还挂着的未付款单撤掉，再读库存。
+  // 否则他自己上一次没付完的那单会占着名额，把这一次挤成「名额不足」
+  if (user) {
+    await cancelOpenOrdersFor(user.id, batchId)
+      .catch((e) => console.error("[checkout] 撤销旧单失败", e));
+  }
+
   const [batch, products] = await Promise.all([getCurrentBatch(), getProducts()]);
   const variants = products.flatMap((p) => p.variants);
 
@@ -70,9 +80,24 @@ export async function POST(req: Request) {
     );
   }
 
-  const { orderNo, orderId, subtotal, expiresAt } = await createPendingOrder({
-    batch: batch!, slotId, lines: valid, contact, profileId: user?.id ?? null,
-  });
+  // 口味只能选本期开放的。浏览器传来的 id 不能直接信
+  if (valid.some((l) => l.flavourId && !batch!.flavour_ids.includes(l.flavourId))) {
+    return NextResponse.json({ error: "unknown flavour" }, { status: 400 });
+  }
+
+  let created: Awaited<ReturnType<typeof createPendingOrder>>;
+  try {
+    created = await createPendingOrder({
+      batch: batch!, slotId, lines: valid, contact, profileId: user?.id ?? null,
+    });
+  } catch (e) {
+    if (e instanceof OrderRejected) {
+      return NextResponse.json({ error: e.code, remaining: e.remaining }, { status: 409 });
+    }
+    console.error("[checkout] 建单失败", e);
+    return NextResponse.json({ error: "order failed" }, { status: 500 });
+  }
+  const { orderNo, orderId, subtotal, expiresAt } = created;
 
   // 折扣一律服务端算。前端传来的金额只用于显示，不参与计价
   let discount = 0;
@@ -83,7 +108,7 @@ export async function POST(req: Request) {
       // 比默默按原价收钱强
       await releaseOrderHold(orderNo, "cancelled");
       return NextResponse.json(
-        { error: "coupon_rejected", couponReason: r.reason, message: COUPON_MESSAGE[r.reason] },
+        { error: "coupon_rejected", couponReason: r.reason, message: couponMessage(r.reason, locale) },
         { status: 409 }
       );
     }
@@ -109,44 +134,56 @@ export async function POST(req: Request) {
     Math.max(expiresAt.getTime(), Date.now() + (HOLD_MINUTES + 2) * 60_000) / 1000
   );
 
-  // 折扣用一次性 Stripe 券传过去。不改 line_items 单价：
-  // 按比例摊到每行会产生分位舍入，和库里记的 total 对不上
-  const stripeDiscounts = discount > 0
-    ? [{ coupon: (await s.coupons.create({
-          amount_off: discount, currency: "cad", duration: "once",
-          name: locale === "zh" ? "优惠码" : "Discount",
-        })).id }]
-    : undefined;
+  let session;
+  try {
+    // 折扣用一次性 Stripe 券传过去。不改 line_items 单价：
+    // 按比例摊到每行会产生分位舍入，和库里记的 total 对不上
+    const stripeDiscounts = discount > 0
+      ? [{ coupon: (await s.coupons.create({
+            amount_off: discount, currency: "cad", duration: "once",
+            name: locale === "zh" ? "优惠码" : "Discount",
+          })).id }]
+      : undefined;
 
-  const session = await s.checkout.sessions.create({
-    mode: "payment",
-    locale: locale === "zh" ? "zh" : "en",
-    currency: "cad",
-    customer_email: contact.email,
-    // 到点由 Stripe 推送 checkout.session.expired，据此释放名额，不用 cron 轮询
-    expires_at: stripeExpiresAt,
-    line_items: valid.map((l) => ({
-      quantity: l.quantity,
-      price_data: {
-        currency: "cad",
-        unit_amount: effectivePrice(batch!, l.variant),
-        product_data: {
-          name: locale === "zh" ? l.variant.name_zh : l.variant.name_en,
-          description: locale === "zh"
-            ? `每盒 ${l.variant.cookie_count} 块`
-            : `${l.variant.cookie_count} cookies`,
+    session = await s.checkout.sessions.create({
+      mode: "payment",
+      locale: locale === "zh" ? "zh" : "en",
+      currency: "cad",
+      customer_email: contact.email,
+      // 到点由 Stripe 推送 checkout.session.expired，据此释放名额，不用 cron 轮询
+      expires_at: stripeExpiresAt,
+      line_items: valid.map((l) => ({
+        quantity: l.quantity,
+        price_data: {
+          currency: "cad",
+          unit_amount: effectivePrice(batch!, l.variant),
+          product_data: {
+            name: locale === "zh" ? l.variant.name_zh : l.variant.name_en,
+            description: locale === "zh"
+              ? `每盒 ${l.variant.cookie_count} 块`
+              : `${l.variant.cookie_count} cookies`,
+          },
         },
+      })),
+      discounts: stripeDiscounts,
+      integration_identifier: INTEGRATION_ID,
+      metadata: {
+        order_no: orderNo, batch_id: batch!.id, slot_id: slotId, locale,
+        coupon_code: couponCode ?? "", discount_cents: String(discount),
       },
-    })),
-    discounts: stripeDiscounts,
-    integration_identifier: INTEGRATION_ID,
-    metadata: {
-      order_no: orderNo, batch_id: batch!.id, slot_id: slotId, locale,
-      coupon_code: couponCode ?? "", discount_cents: String(discount),
-    },
-    success_url: `${origin}/${locale}/success?order=${orderNo}`,
-    cancel_url: `${origin}/${locale}/order`,
-  });
+      // 订单号也挂到 PaymentIntent 上，在 Stripe 后台的付款列表里能直接搜到
+      payment_intent_data: { metadata: { order_no: orderNo }, description: `Cat Nap ${orderNo}` },
+      success_url: `${origin}/${locale}/success?order=${orderNo}`,
+      // 带上 cancelled，下单页据此立刻释放名额，而不是让它空占 30 分钟
+      cancel_url: `${origin}/${locale}/order?cancelled=${orderNo}`,
+    });
+  } catch (e) {
+    // Stripe 建单失败时订单已经落库、名额已经占住、券已经核销。
+    // 不撤回的话顾客什么都没买到，名额和券却要白白锁 30 分钟
+    console.error("[checkout] Stripe 建单失败", orderNo, e);
+    await releaseOrderHold(orderNo, "cancelled").catch(() => {});
+    return NextResponse.json({ error: "payment unavailable" }, { status: 502 });
+  }
 
   const db = serviceClient();
   if (db && orderId) {
