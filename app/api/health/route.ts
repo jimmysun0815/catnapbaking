@@ -14,6 +14,11 @@ export async function GET() {
     supabase_configured: isConfigured,
     supabase_can_write: canWrite,
     stripe_configured: stripeConfigured,
+    // 只看密钥前缀判断沙盒还是正式，不回显密钥本身
+    stripe_mode: !stripeConfigured ? "none"
+      : /^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY ?? "") ? "test (sandbox)"
+      : /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY ?? "") ? "LIVE"
+      : "unknown",
     mock_payments: mockPaymentsEnabled,
     resend_configured: Boolean(process.env.RESEND_API_KEY),
     data_source: isConfigured ? "supabase" : "demo seed",

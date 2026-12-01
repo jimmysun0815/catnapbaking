@@ -33,6 +33,29 @@ export class OrderRejected extends Error {
 
 export type Contact = { name: string; phone: string; email: string; giftMessage?: string | null };
 
+/**
+ * 超卖余量。
+ *
+ * 页面上展示和售罄判断仍然按标称产能：卖到 80 盒就显示售罄，不再接新客。
+ * 但已经在下单路上的人不砍单 —— 两个人同时抢最后一盒、或者有人停在旧页面上
+ * 点了结账，只要总量没超过「产能 + 10%」就都让他们付款成功。
+ * 多烤几盒的代价远小于让顾客填完表单、点了付款却被告知没货。
+ *
+ * 比例可用环境变量 OVERSELL_PERCENT 调整（填 0 即完全不超卖）。
+ * 余量向上取整，产能或时段再小也至少留 1 个，否则「最后一份两人都成功」做不到。
+ */
+const OVERSELL_PERCENT = (() => {
+  const raw = process.env.OVERSELL_PERCENT;
+  const n = raw ? Number(raw) : NaN;
+  return Number.isFinite(n) && n >= 0 ? Math.min(n, 100) : 10;
+})();
+
+/** 标称上限对应的硬上限：超过这个数才真的拒单 */
+export function hardLimit(nominal: number): number {
+  if (OVERSELL_PERCENT === 0) return nominal;
+  return nominal + Math.max(1, Math.ceil(nominal * OVERSELL_PERCENT / 100));
+}
+
 /** 校验批次、产能、时段，全部通过才建单。返回不可下单的原因 */
 export function validateOrder(
   batch: Batch | null, batchId: string, slotId: string, boxes: number
@@ -43,12 +66,15 @@ export function validateOrder(
   if (new Date(batch.closes_at).getTime() < Date.now()) {
     return { ok: false, error: "ordering closed", status: 409 };
   }
-  const remaining = batch.capacity_boxes - batch.boxes_taken;
-  if (boxes > remaining) {
-    return { ok: false, error: "not enough capacity", status: 409, remaining };
+  // 拒单只看硬上限；回报给顾客的余量仍是标称余量
+  if (batch.boxes_taken + boxes > hardLimit(batch.capacity_boxes)) {
+    return {
+      ok: false, error: "not enough capacity", status: 409,
+      remaining: Math.max(0, batch.capacity_boxes - batch.boxes_taken),
+    };
   }
   const slot = batch.slots.find((s) => s.id === slotId);
-  if (!slot || slot.orders_taken >= slot.max_orders) {
+  if (!slot || slot.orders_taken >= hardLimit(slot.max_orders)) {
     return { ok: false, error: "slot unavailable", status: 409 };
   }
   return { ok: true };
@@ -125,9 +151,9 @@ export async function createPendingOrder(args: {
     throw new Error(itemErr.message);
   }
 
-  // 建单后复核。validateOrder 是「先查后写」，开单那一刻两个人同时抢最后一盒，
-  // 两边查到的都是「还有 1 盒」，都会建单成功。这里把自己这单算进去再数一遍，
-  // 超了就撤回自己。最坏情况是两边都撤、都被请去重试，但绝不会超卖
+  // 建单后复核。validateOrder 是「先查后写」，并发时几个人查到的都是「还有位」，
+  // 都会建单成功。在超卖余量之内这没问题，照常放行；
+  // 这里只兜硬上限：把自己这单算进去再数一遍，连余量都超了才撤回自己
   const slot = batch.slots.find((s) => s.id === slotId);
   const [{ data: usage }, { data: slotOrders }] = await Promise.all([
     db.from("batch_usage").select("boxes_taken").eq("batch_id", batch.id).maybeSingle(),
@@ -139,13 +165,13 @@ export async function createPendingOrder(args: {
     o.status !== "pending" || (o.expires_at && new Date(o.expires_at).getTime() > now)
   ).length;
 
-  if (usage && usage.boxes_taken > batch.capacity_boxes) {
+  if (usage && usage.boxes_taken > hardLimit(batch.capacity_boxes)) {
     await cancel();
     const mine = lines.reduce((n, l) => n + l.quantity, 0);
     throw new OrderRejected("not enough capacity",
       Math.max(0, batch.capacity_boxes - (usage.boxes_taken - mine)));
   }
-  if (slot && slotTaken > slot.max_orders) {
+  if (slot && slotTaken > hardLimit(slot.max_orders)) {
     await cancel();
     throw new OrderRejected("slot unavailable");
   }
