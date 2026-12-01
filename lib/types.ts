@@ -42,7 +42,10 @@ export type PickupSlot = {
   starts_at: string;
   ends_at: string;
   max_orders: number;
+  /** 已付款的订单数。页面上「余几位 / 已约满」看这个 */
   orders_taken: number;
+  /** 已付款 + 结账中的订单数。只用于超卖硬上限；演示数据里没有，视同 orders_taken */
+  orders_held?: number;
 };
 
 export type Batch = {
@@ -54,7 +57,10 @@ export type Batch = {
   closes_at: string;
   bake_date: string | null;
   capacity_boxes: number;
+  /** 已付款的盒数。页面上的余量和「售罄」看这个 */
   boxes_taken: number;
+  /** 已付款 + 结账中的盒数。只用于超卖硬上限；演示数据里没有，视同 boxes_taken */
+  boxes_held?: number;
   pickup_address: string;
   pickup_note_zh: string | null;
   pickup_note_en: string | null;

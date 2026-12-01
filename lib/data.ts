@@ -43,32 +43,43 @@ export async function getCurrentBatch(): Promise<Batch | null> {
     .order("opens_at", { ascending: false }).limit(1).maybeSingle();
   if (!batch) return null;
 
-  const [{ data: slots }, { data: usage }, { data: bf }, { data: bp }] = await Promise.all([
+  const [{ data: slots }, { data: bf }, { data: bp }, { data: live }] = await Promise.all([
     db.from("pickup_slots").select("*").eq("batch_id", batch.id).order("starts_at"),
-    db.from("batch_usage").select("*").eq("batch_id", batch.id).maybeSingle(),
     db.from("batch_flavours").select("flavour_id").eq("batch_id", batch.id),
     db.from("batch_prices").select("variant_id, price_cents").eq("batch_id", batch.id),
+    db.from("orders").select("slot_id, status, expires_at, order_items(quantity)")
+      .eq("batch_id", batch.id)
+      .in("status", ["paid", "packed", "picked_up", "no_show", "pending"]),
   ]);
 
-  // 每个时段已占用的订单数。和 batch_usage 同一口径：已付款的，
-  // 加上还在锁定窗口内的未付款单。只数已付款的话，最后一个位置会被
-  // 同时在结账的几个人都看成「还有位」
-  const { data: slotCounts } = await db
-    .from("orders").select("slot_id, status, expires_at").eq("batch_id", batch.id)
-    .in("status", ["paid", "packed", "picked_up", "no_show", "pending"]);
-
+  // 两个口径分开数：
+  //   paid  已付款的。页面上的余量和「售罄」只看这个 —— 付满了才算卖完
+  //   held  已付款 + 还在结账窗口内没付的。只用来卡超卖的硬上限（见 lib/orders.ts）
+  // 结账中的人不计入售罄：他们可能不付，提前挂售罄会把真想买的人挡在外面
   const now = Date.now();
-  const taken = new Map<string, number>();
-  for (const row of slotCounts ?? []) {
-    if (!row.slot_id) continue;
-    if (row.status === "pending" && !(row.expires_at && new Date(row.expires_at).getTime() > now)) continue;
-    taken.set(row.slot_id, (taken.get(row.slot_id) ?? 0) + 1);
+  let boxesPaid = 0, boxesHeld = 0;
+  const slotPaid = new Map<string, number>();
+  const slotHeld = new Map<string, number>();
+  for (const row of live ?? []) {
+    const pending = row.status === "pending";
+    if (pending && !(row.expires_at && new Date(row.expires_at).getTime() > now)) continue;
+    const boxes = ((row.order_items ?? []) as { quantity: number }[])
+      .reduce((n, i) => n + i.quantity, 0);
+    boxesHeld += boxes;
+    if (!pending) boxesPaid += boxes;
+    if (row.slot_id) {
+      slotHeld.set(row.slot_id, (slotHeld.get(row.slot_id) ?? 0) + 1);
+      if (!pending) slotPaid.set(row.slot_id, (slotPaid.get(row.slot_id) ?? 0) + 1);
+    }
   }
 
   return {
     ...batch,
-    boxes_taken: usage?.boxes_taken ?? 0,
-    slots: (slots ?? []).map((s) => ({ ...s, orders_taken: taken.get(s.id) ?? 0 })),
+    boxes_taken: boxesPaid,
+    boxes_held: boxesHeld,
+    slots: (slots ?? []).map((s) => ({
+      ...s, orders_taken: slotPaid.get(s.id) ?? 0, orders_held: slotHeld.get(s.id) ?? 0,
+    })),
     flavour_ids: (bf ?? []).map((r) => r.flavour_id),
     prices: Object.fromEntries((bp ?? []).map((r) => [r.variant_id, r.price_cents])),
   } as Batch;

@@ -178,9 +178,15 @@ export function OrderForm({
   function explain(code: string | undefined, left?: number): string {
     switch (code) {
       case "not enough capacity":
+        return (left ?? 0) > 0
+          ? (zh
+              ? `手慢了一步，现在最多还能下 ${left} 盒。请调整数量后再试。`
+              : `Just missed it — only ${left} more can be ordered right now. Adjust your quantity and try again.`)
+          : (zh ? "本期已经售罄了，下一期开单时再来。" : "This drop has sold out. Catch the next one.");
+      case "all held":
         return zh
-          ? `手慢了一步，本期现在只剩 ${left ?? 0} 盒。请调整数量后再试。`
-          : `Just missed it — only ${left ?? 0} boxes are left now. Adjust your quantity and try again.`;
+          ? "本期暂时售罄：最后几盒正在其他顾客的结账中。如果有人没完成付款，名额会重新放出来，可以过一会儿再试。"
+          : "Sold out for now — the last boxes are in other customers' checkouts. If someone doesn't finish paying, spots reopen, so try again in a bit.";
       case "slot unavailable":
         return zh ? "这个时段刚刚被约满了，请换一个时段。" : "That pickup time just filled up. Please pick another.";
       case "batch not open":
