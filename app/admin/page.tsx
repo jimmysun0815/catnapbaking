@@ -1,6 +1,7 @@
 import { getCurrentBatch, getOrders, usingDemoData } from "@/lib/data";
 import { formatCents, stripeFeeCents } from "@/lib/money";
 import { requireAdmin } from "@/lib/admin-guard";
+import { shortOrderNo } from "@/lib/order-label";
 
 // 实时数据
 export const dynamic = "force-dynamic";
@@ -116,7 +117,10 @@ export default async function AdminDashboard() {
             <tbody>
               {orders.slice(0, 8).map((o) => (
                 <tr key={o.id}>
-                  <td>{o.order_no}</td>
+                  <td>
+                    <div style={{ fontSize: 15, fontWeight: 600 }}>{shortOrderNo(o.order_no)}</div>
+                    <div style={{ color: "#a89684", fontSize: 10.5 }}>{o.order_no}</div>
+                  </td>
                   <td>{o.contact_name}</td>
                   <td style={{ color: "#826b5a" }}>{CHANNEL[o.channel] ?? o.channel}</td>
                   <td>

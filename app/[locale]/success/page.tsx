@@ -7,7 +7,7 @@ import { getOrderByNo } from "@/lib/orders";
 import { getSessionUser } from "@/lib/supabase/server";
 import { formatCents } from "@/lib/money";
 import { fmtSlot } from "@/lib/time";
-import { itemLabel } from "@/lib/order-label";
+import { itemLabel, shortOrderNo } from "@/lib/order-label";
 import type { Locale } from "@/lib/types";
 
 // 订单状态要实时读：从 Stripe 跳回来时 webhook 可能还没到
@@ -73,7 +73,9 @@ export default async function SuccessPage({
           <CatMarkLarge size={96} />
         </div>
         <h1>{title}</h1>
-        {orderNo && <p className="success-no">{orderNo}</p>}
+        {orderNo && (
+          <p className="success-no">{zh ? "订单号 " : "Order "}{shortOrderNo(orderNo)}</p>
+        )}
         <p className="success-lede">{lede}</p>
 
         {/* 订单摘要直接放在这一页：手机上顾客习惯截个图，不用再去翻邮件 */}

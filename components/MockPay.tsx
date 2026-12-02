@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, X } from "lucide-react";
 import { formatCents } from "@/lib/money";
 import type { Locale } from "@/lib/types";
+import { shortOrderNo } from "@/lib/order-label";
 
 type Line = { name: string; quantity: number; unit_price_cents: number };
 
@@ -58,7 +59,7 @@ export function MockPay({
       </p>
 
       <div className="pay-summary">
-        <div className="pay-row"><span>{zh ? "订单号" : "Order"}</span><b>{orderNo}</b></div>
+        <div className="pay-row"><span>{zh ? "订单号" : "Order"}</span><b>{shortOrderNo(orderNo)}</b></div>
         {lines.map((l, i) => (
           <div className="pay-row" key={i}>
             <span>{l.name} × {l.quantity}</span>

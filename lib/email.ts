@@ -1,9 +1,9 @@
 import { serviceClient } from "./supabase";
 import { formatCents } from "./money";
 import { SITE_URL } from "./site";
-import { fmtSlot } from "./time";
+import { fmtDay, fmtSlot } from "./time";
 import type { Locale } from "./types";
-import { ITEMS_WITH_FLAVOUR, itemLabel } from "./order-label";
+import { ITEMS_WITH_FLAVOUR, itemLabel, shortOrderNo } from "./order-label";
 
 /**
  * 邮件走 Resend。
@@ -77,6 +77,18 @@ function pickupBlock(order: OrderRow, locale: Locale): string {
     ${note ? `<p style="font-size:13px;color:#5d5a52">${esc(note)}</p>` : ""}`;
 }
 
+/**
+ * 邮件标题带上取货日期：三位数每周都从 001 开始，只写「订单 001」的话，
+ * 同一位顾客不同周的邮件会被邮箱归到同一个对话里
+ */
+function subject(zhTitle: string, enTitle: string, order: OrderRow, locale: Locale): string {
+  const no = shortOrderNo(order.order_no);
+  const day = order.pickup_slots ? fmtDay(order.pickup_slots.starts_at, locale) : null;
+  return locale === "zh"
+    ? `${zhTitle} · ${day ? `${day}取货 · ` : ""}订单 ${no} · 不太甜研究所`
+    : `${enTitle} · ${day ? `Pickup ${day} · ` : ""}Order ${no} · Cat Nap Baking`;
+}
+
 async function loadOrder(orderId: string): Promise<OrderRow | null> {
   const db = serviceClient();
   if (!db) return null;
@@ -108,7 +120,7 @@ export async function sendReceipt(orderId: string, locale: Locale = "zh") {
 
   const html = shell(`
     <h1 style="font-size:20px;margin:4px 0 16px">${zh ? "感谢下单，" : "Thank you, "}${esc(order.contact_name)}</h1>
-    <p style="font-size:14px">${zh ? "订单号" : "Order"} <strong>${esc(order.order_no)}</strong></p>
+    <p style="font-size:14px">${zh ? "订单号" : "Order"} <strong style="font-size:18px">${esc(shortOrderNo(order.order_no))}</strong>${zh ? "（取货时报这个号）" : " (give this number at pickup)"}</p>
     <table style="width:100%;border-top:1px solid #D9D5CA;border-bottom:1px solid #D9D5CA;font-size:14px;margin:12px 0">
       ${rows}
       ${discountRow}
@@ -121,7 +133,7 @@ export async function sendReceipt(orderId: string, locale: Locale = "zh") {
 
   await send(
     order.contact_email,
-    zh ? `订单确认 ${order.order_no} · 不太甜研究所` : `Order confirmed ${order.order_no} · Cat Nap Baking`,
+    subject("订单确认", "Order confirmed", order, locale),
     html
   );
 }
@@ -134,12 +146,12 @@ export async function sendPickupReminder(orderId: string, locale: Locale = "zh")
 
   const html = shell(`
     <h1 style="font-size:20px;margin:4px 0 16px">${zh ? "明天来取曲奇" : "Your cookies are ready tomorrow"}</h1>
-    <p style="font-size:14px">${zh ? "订单号" : "Order"} <strong>${esc(order.order_no)}</strong>${zh ? "，取货时出示即可。" : " — show it at pickup."}</p>
+    <p style="font-size:14px">${zh ? "订单号" : "Order"} <strong style="font-size:18px">${esc(shortOrderNo(order.order_no))}</strong>${zh ? "，取货时报这个号即可。" : " — give this number at pickup."}</p>
     ${pickupBlock(order, locale)}`);
 
   await send(
     order.contact_email,
-    zh ? `明天取货提醒 ${order.order_no} · 不太甜研究所` : `Pickup tomorrow ${order.order_no} · Cat Nap Baking`,
+    subject("明天取货提醒", "Pickup tomorrow", order, locale),
     html
   );
 }

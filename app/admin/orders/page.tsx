@@ -1,7 +1,7 @@
 import { getOrders } from "@/lib/data";
 import { formatCents } from "@/lib/money";
 import { requireAdmin } from "@/lib/admin-guard";
-import { itemLabel } from "@/lib/order-label";
+import { itemLabel, shortOrderNo } from "@/lib/order-label";
 import { serviceClient } from "@/lib/supabase";
 import { BATCHES } from "@/lib/seed";
 import { fmtDay } from "@/lib/time";
@@ -106,7 +106,10 @@ export default async function OrdersAdmin() {
                       const s = STATUS[o.status] ?? { label: o.status, cls: "pill-quiet" };
                       return (
                         <tr key={o.id}>
-                          <td>{o.order_no}</td>
+                          <td>
+                            <div style={{ fontSize: 15, fontWeight: 600 }}>{shortOrderNo(o.order_no)}</div>
+                            <div style={{ color: "#a89684", fontSize: 10.5 }}>{o.order_no}</div>
+                          </td>
                           <td>
                             <div>{o.contact_name}</div>
                             <div style={{ color: "#826b5a", fontSize: 11 }}>{o.contact_phone}</div>

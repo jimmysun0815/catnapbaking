@@ -5,6 +5,7 @@ import { stripe } from "./stripe";
 import type { Batch, Locale, Variant } from "./types";
 import { readAttribution } from "./attribution-server";
 import { ITEMS_WITH_FLAVOUR } from "./order-label";
+import { shopParts } from "./time";
 
 /**
  * 订单状态机。模拟支付和以后的 Stripe webhook 都调这里，
@@ -16,10 +17,26 @@ export const HOLD_MINUTES = 30;
 
 export type LineInput = { variantId: string; quantity: number; flavourId: string | null };
 
-export function newOrderNo(): string {
-  const d = new Date();
-  const ym = `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, "0")}`;
-  return `CN-${ym}-${Math.floor(Math.random() * 9000 + 1000)}`;
+/** 订单号前半段：CN-YYMMDD，取这一批的截单日（店铺时间） */
+export function orderNoPrefix(batch: Pick<Batch, "closes_at">): string {
+  const p = shopParts(batch.closes_at);
+  const z = (n: number) => String(n).padStart(2, "0");
+  return `CN-${String(p.year).slice(2)}${z(p.month)}${z(p.day)}`;
+}
+
+/**
+ * 这一批的下一个顺序号：找出同一前缀下最大的号再加一，补齐三位。
+ * 按前缀而不是按批次找：两个批次截单日恰好相同时也不会撞号。
+ * 过期、取消的单也占号，所以号码可能跳过几个，不影响使用。
+ */
+async function nextOrderNo(db: NonNullable<ReturnType<typeof serviceClient>>, prefix: string): Promise<string> {
+  const { data, error } = await db.from("orders").select("order_no").like("order_no", `${prefix}-%`);
+  if (error) throw new Error(error.message);
+  const max = (data ?? []).reduce((m, r) => {
+    const n = parseInt(String(r.order_no).slice(prefix.length + 1), 10);
+    return Number.isFinite(n) && n > m ? n : m;
+  }, 0);
+  return `${prefix}-${String(max + 1).padStart(3, "0")}`;
 }
 
 /** 占着名额的状态：已付款的，加上还在锁定窗口内的未付款单 */
@@ -100,21 +117,24 @@ export async function createPendingOrder(args: {
 
   // 单价永远由服务端算，不信任浏览器传来的金额
   const subtotal = lines.reduce((sum, l) => sum + effectivePrice(batch, l.variant) * l.quantity, 0);
-  const firstOrderNo = newOrderNo();
+  const prefix = orderNoPrefix(batch);
   const expiresAt = new Date(Date.now() + HOLD_MINUTES * 60_000);
 
   const db = serviceClient();
-  if (!db) return { orderNo: firstOrderNo, orderId: null, subtotal, expiresAt };
+  // 演示模式没有数据库可数，给一个看起来像的号
+  if (!db) {
+    return { orderNo: `${prefix}-${100 + Math.floor(Math.random() * 900)}`, orderId: null, subtotal, expiresAt };
+  }
 
   // 流量归因。和 channel 不是一回事：channel 是销售渠道（web/wechat/b2b），
   // 这里记的是顾客怎么找到我们的
   const attr = await readAttribution();
 
-  // 订单号是「年月 + 4 位随机数」，一个月里单量上百就有可观的撞号概率。
-  // 撞了唯一索引就换一个号重试，而不是让顾客看到一条数据库报错
-  let orderNo = firstOrderNo;
+  // 顺序号是「先数再写」，开单那一刻几个人同时下单会算出同一个号。
+  // 撞了唯一索引就稍等一下重新数，而不是让顾客看到一条数据库报错
+  let orderNo = await nextOrderNo(db, prefix);
   let data: { id: string } | null = null;
-  for (let attempt = 0; attempt < 6 && !data; attempt++) {
+  for (let attempt = 0; attempt < 10 && !data; attempt++) {
     const res = await db.from("orders").insert({
       ...attr,
       order_no: orderNo,
@@ -133,7 +153,9 @@ export async function createPendingOrder(args: {
     }).select("id").single();
     if (!res.error) { data = res.data; break; }
     if (res.error.code !== "23505") throw new Error(res.error.message);
-    orderNo = newOrderNo();
+    // 随机等一小会儿，免得几个同时撞号的请求又一起算出同一个号
+    await new Promise((r) => setTimeout(r, 20 + Math.random() * 120));
+    orderNo = await nextOrderNo(db, prefix);
   }
   if (!data) throw new Error("could not allocate an order number");
   const orderId = data.id;
