@@ -3,6 +3,7 @@ import { isConfigured, canWrite, serviceClient } from "@/lib/supabase";
 import { stripeConfigured } from "@/lib/stripe";
 import { mockPaymentsEnabled } from "@/lib/payments";
 import { getSiteMode } from "@/lib/site-mode";
+import { emailConfig } from "@/lib/email";
 
 /**
  * 配完环境变量后打开 /api/health 自检。
@@ -28,6 +29,11 @@ export async function GET() {
     deploy_env: process.env.VERCEL_ENV ?? "local",
     deploy_commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
     resend_configured: Boolean(process.env.RESEND_API_KEY),
+    // 只给域名：Resend 只能从验证过的域名发信，域名对不上所有邮件都会被拒
+    email_from_domain: emailConfig().fromDomain,
+    email_from_is_default: !process.env.EMAIL_FROM,
+    cron_secret_set: Boolean(process.env.CRON_SECRET),
+    marketing_address_set: Boolean(process.env.MARKETING_FROM_ADDRESS),
     data_source: isConfigured ? "supabase" : "demo seed",
   };
 

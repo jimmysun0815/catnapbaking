@@ -39,7 +39,7 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
         <div className="page-head">
           <div>
             <div className="section-index">{zh ? "我的订单" : "my orders"}</div>
-            <h1>{zh ? "你买过的" : "What you've ordered"}</h1>
+            <h1>{zh ? "我的订单" : "My orders"}</h1>
           </div>
           <Link href={`/${locale}/login`} className="link-quiet">
             {zh ? "登录 / 切换账号 →" : "Sign in / switch account →"}

@@ -13,6 +13,29 @@ import { ITEMS_WITH_FLAVOUR, itemLabel, shortOrderNo } from "./order-label";
 const RESEND_KEY = process.env.RESEND_API_KEY;
 const FROM = process.env.EMAIL_FROM ?? "Cat Nap <orders@catnapbaking.ca>";
 
+/** 当前的发信配置。给后台和健康检查看，不含密钥 */
+export function emailConfig() {
+  const domain = /@([^>\s]+)>?\s*$/.exec(FROM)?.[1] ?? null;
+  return { configured: Boolean(RESEND_KEY), from: FROM, fromDomain: domain };
+}
+
+/**
+ * 后台「发一封测试邮件」。和收据走同一个发送函数，
+ * 失败时把 Resend 的原话返回，比如域名没验证、密钥不对。
+ */
+export async function sendTestEmail(to: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!RESEND_KEY) return { ok: false, error: "RESEND_API_KEY 没有配置（或值为空），邮件只会打印到日志，不会真的发出。" };
+  try {
+    await send(to, "测试邮件 · 不太甜研究所", shell(`
+      <h1 style="font-size:20px;margin:4px 0 16px">邮件发送正常</h1>
+      <p style="font-size:14px">这是一封从网站后台发出的测试邮件。收到它，说明订单确认和取货提醒也能正常发出。</p>
+      <p style="font-size:12px;color:#726F68">发件人：${esc(FROM)}</p>`));
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
 async function send(to: string, subject: string, html: string) {
   if (!RESEND_KEY) {
     console.log(`[email:demo] → ${to} | ${subject}`);
