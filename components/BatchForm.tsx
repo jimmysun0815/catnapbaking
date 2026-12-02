@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import type { Flavour } from "@/lib/types";
 
-/** 下周同一天的 yyyy-mm-dd / datetime-local 默认值 */
+/** yyyy-mm-dd 和 datetime-local 输入框要的格式 */
 function iso(d: Date) {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
@@ -12,24 +13,31 @@ function isoLocal(d: Date) {
   return `${iso(d)}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-export function BatchForm({ dbReady }: { dbReady: boolean }) {
+export function BatchForm({ flavours, dbReady }: { flavours: Flavour[]; dbReady: boolean }) {
+  // 默认一个批次就是一周：周日 0 点开单，周五中午 12 点截单，同一个周五取货。
+  // 取「下一个周日」做起点（今天就是周日则从今天起），每一项都可以在表单里改
   const now = new Date();
-  const sat = new Date(now); sat.setDate(now.getDate() + ((6 - now.getDay() + 7) % 7 || 7));
-  const opens = new Date(sat); opens.setHours(10, 0, 0, 0);
-  const closes = new Date(sat); closes.setHours(22, 0, 0, 0);
-  const pickup = new Date(sat); pickup.setDate(sat.getDate() + 1);
+  const sun = new Date(now); sun.setDate(now.getDate() + ((7 - now.getDay()) % 7));
+  const opens = new Date(sun); opens.setHours(0, 0, 0, 0);
+  const fri = new Date(sun); fri.setDate(sun.getDate() + 5);
+  const closes = new Date(fri); closes.setHours(12, 0, 0, 0);
+  const md = (d: Date) => `${d.getMonth() + 1}月${d.getDate()}日`;
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   const [f, setF] = useState({
-    name_zh: "", name_en: "",
+    name_zh: `${md(sun)}–${md(fri)} 当周`,
+    name_en: `Week of ${MON[sun.getMonth()]} ${sun.getDate()}`,
     opens_at: isoLocal(opens), closes_at: isoLocal(closes),
     capacity_boxes: 80,
     pickup_address: "Richmond, BC（下单后邮件告知具体地址）",
     pickup_note_zh: "取货时请出示订单号。冷藏可放 5 天，室温 2 天。",
     pickup_note_en: "Show your order number at pickup. Keeps 5 days refrigerated, 2 days at room temperature.",
-    pickup_date: iso(pickup),
+    pickup_date: iso(fri),
     slot_start_hour: 14, slot_count: 3, slot_minutes: 60, slot_max_orders: 12,
     open_now: true,
   });
+  // 这一周卖哪几个口味。口味先在上面的口味库里建好，这里勾选
+  const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -40,12 +48,16 @@ export function BatchForm({ dbReady }: { dbReady: boolean }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (flavours.length > 0 && picked.length === 0) {
+      setErr("请至少选一个这周要卖的口味。"); setMsg(null);
+      return;
+    }
     setBusy(true); setErr(null); setMsg(null);
     try {
       const res = await fetch("/api/admin/batches", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(f),
+        body: JSON.stringify({ ...f, flavour_ids: picked }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "创建失败");
@@ -71,13 +83,13 @@ export function BatchForm({ dbReady }: { dbReady: boolean }) {
         <div>
           <label className="auth-field-label" htmlFor="nz">中文名称</label>
           <input id="nz" className="field" required value={f.name_zh}
-            placeholder="本周批次 · 经典巧克力曲奇"
+            placeholder="12月6日–12月11日 当周"
             onChange={(e) => set("name_zh", e.target.value)} />
         </div>
         <div>
           <label className="auth-field-label" htmlFor="ne">英文名称</label>
           <input id="ne" className="field" required value={f.name_en}
-            placeholder="This Week's Drop · Classic Chocolate Chip"
+            placeholder="Week of Dec 6"
             onChange={(e) => set("name_en", e.target.value)} />
         </div>
 
@@ -137,6 +149,28 @@ export function BatchForm({ dbReady }: { dbReady: boolean }) {
         <p className="admin-sub" style={{ marginTop: 10 }}>
           例：起始 14、3 段、每段 60 分钟 → 14:00–15:00、15:00–16:00、16:00–17:00
         </p>
+      </fieldset>
+
+      <fieldset className="form-block">
+        <legend className="auth-field-label">这一周卖的口味（顾客下单时在这几个里选）</legend>
+        {flavours.length === 0 ? (
+          <p className="admin-sub" style={{ marginTop: 8 }}>
+            口味库还是空的。先在上面的「口味库」里新增口味，再回来建批次。
+          </p>
+        ) : (
+          <div className="chip-row">
+            {flavours.map((fl) => {
+              const on = picked.includes(fl.id);
+              return (
+                <button key={fl.id} type="button" aria-pressed={on}
+                  className={`pay-method ${on ? "is-on" : ""}`}
+                  onClick={() => setPicked((p) => on ? p.filter((x) => x !== fl.id) : [...p, fl.id])}>
+                  {fl.name_zh}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </fieldset>
 
       <label className="check-row">

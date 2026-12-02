@@ -92,7 +92,7 @@ export async function POST(req: Request) {
   return NextResponse.json({ ok: true, id: batch.id, slots: slots.length });
 }
 
-/** 开单 / 截单 / 完成 */
+/** 开单 / 截单 / 完成，以及改这一期卖的口味 */
 export async function PATCH(req: Request) {
   if (!(await isAdminRequest())) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
@@ -103,13 +103,30 @@ export async function PATCH(req: Request) {
 
   const Patch = z.object({
     id: z.string().uuid(),
-    status: z.enum(["draft", "open", "closed", "completed", "cancelled"]),
+    status: z.enum(["draft", "open", "closed", "completed", "cancelled"]).optional(),
+    // 整组替换这一期的口味
+    flavour_ids: z.array(z.string().uuid()).min(1).max(50).optional(),
   });
   const parsed = Patch.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "invalid request" }, { status: 400 });
+  const { id, status, flavour_ids } = parsed.data;
 
-  const { error } = await db.from("batches")
-    .update({ status: parsed.data.status }).eq("id", parsed.data.id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (status) {
+    const { error } = await db.from("batches").update({ status }).eq("id", id);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  if (flavour_ids) {
+    // 先写入新勾的，再删掉没勾的。反过来做的话，中间有一瞬间这一期一个口味都没有
+    const { error: addErr } = await db.from("batch_flavours").upsert(
+      flavour_ids.map((flavour_id) => ({ batch_id: id, flavour_id })),
+      { onConflict: "batch_id,flavour_id", ignoreDuplicates: true }
+    );
+    if (addErr) return NextResponse.json({ error: addErr.message }, { status: 500 });
+    const { error: delErr } = await db.from("batch_flavours").delete()
+      .eq("batch_id", id).not("flavour_id", "in", `(${flavour_ids.join(",")})`);
+    if (delErr) return NextResponse.json({ error: delErr.message }, { status: 500 });
+  }
+
   return NextResponse.json({ ok: true });
 }

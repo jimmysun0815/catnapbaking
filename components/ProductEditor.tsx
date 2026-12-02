@@ -9,7 +9,7 @@ import { DeleteButton } from "./DeleteButton";
 
 /**
  * 商品的新增和编辑。平时收成一个按钮，点开是表单。
- * 规格（盒装大小、价格、促销）在商品下面的规格表里逐行管理；口味在页面底部的口味库里管。
+ * 规格（盒装大小、价格、促销）在商品下面的规格表里逐行管理；口味跟批次走，在批次页管。
  */
 export function ProductEditor({ product }: { product?: Product }) {
   const router = useRouter();

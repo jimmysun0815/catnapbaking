@@ -57,9 +57,11 @@ export function OrderForm({
   const router = useRouter();
   const priceOf = (id: string, fallback: number) => pricing[id]?.price ?? fallback;
 
-  // 能选的口味 = 口味库里上架的口味。只有这一个开关：后台把口味上架，这里就出现
-  const batchFlavours = flavours;
-  // 口味库是空的才退回到只选数量
+  // 能选的口味 = 这一期批次勾选的口味。
+  // 批次一个都没勾（老批次、或者漏勾了）时退回到全部上架口味，不至于没法下单
+  const inBatch = flavours.filter((f) => batch.flavour_ids.includes(f.id));
+  const batchFlavours = inBatch.length ? inBatch : flavours;
+  // 连口味库都是空的才退回到只选数量
   const byFlavour = batchFlavours.length > 0;
   // 所有能买的行
   const lines = products.flatMap((p) => p.variants.flatMap((v) =>
@@ -215,7 +217,7 @@ export function OrderForm({
           ? "支付页面暂时打不开，名额没有被占用。请稍后再试一次。"
           : "We couldn't open the payment page. Nothing was reserved — please try again shortly.";
       case "unknown flavour":
-        return zh ? "有口味已经下架了，请刷新页面重新选择。" : "One of those flavours isn't available any more. Refresh and choose again.";
+        return zh ? "有口味这一期不卖了，请刷新页面重新选择。" : "One of those flavours isn't available any more. Refresh and choose again.";
       case "invalid request":
         return zh ? "请检查姓名、手机和邮箱是否填写正确。" : "Please check your name, phone and email.";
       default:

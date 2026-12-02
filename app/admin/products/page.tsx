@@ -1,21 +1,18 @@
-import { getCurrentBatch, getProductsForAdmin, getFlavoursForAdmin, effectivePrice, usingDemoData } from "@/lib/data";
+import { getCurrentBatch, getProductsForAdmin, effectivePrice, usingDemoData } from "@/lib/data";
 import { requireAdmin } from "@/lib/admin-guard";
 import { VariantRow, NewVariantRow } from "@/components/VariantRow";
 import { ProductEditor } from "@/components/ProductEditor";
-import { FlavourManager } from "@/components/FlavourManager";
 
 export const dynamic = "force-dynamic";
 
 
 /**
- * 商品、规格、价格、促销、口味，全部在这一页维护，代码里不写死。
+ * 商品、规格、价格、促销在这一页维护。口味跟批次走，在批次页管。
  * 关键规则：订单存价格快照，改价和促销都不影响历史订单和历史报表。
  */
 export default async function ProductsAdmin() {
   await requireAdmin();
-  const [products, flavours, batch] = await Promise.all([
-    getProductsForAdmin(), getFlavoursForAdmin(), getCurrentBatch(),
-  ]);
+  const [products, batch] = await Promise.all([getProductsForAdmin(), getCurrentBatch()]);
 
   return (
     <>
@@ -83,22 +80,10 @@ export default async function ProductsAdmin() {
         </section>
       ))}
 
-      <section style={{ marginTop: 64 }}>
-        <div className="admin-head">
-          <div>
-            <h2 style={{ margin: 0 }}>口味库</h2>
-            <p className="admin-sub">
-              上架的口味会出现在下单页，顾客在每个盒装规格下按口味选几盒。想停卖某个口味，把它下架即可。
-            </p>
-          </div>
-        </div>
-        <FlavourManager flavours={flavours} />
-      </section>
-
       <p className="admin-foot-note">
         促销价在起止时间内自动生效、到点自动恢复原价，时间按温哥华时间。优惠码作用在促销价之上（先打折，再用码）。
-        商品、规格、口味都可以删除；已经有订单用到的删不掉，会提示改为下架。
-        卖什么口味只看口味库：上架的口味顾客就能选。
+        商品和规格都可以删除；已经有订单用到的删不掉，会提示改为下架。
+        口味不在这里管：在「批次」页建口味，并在建批次时勾选这一周卖哪几个。
       </p>
     </>
   );

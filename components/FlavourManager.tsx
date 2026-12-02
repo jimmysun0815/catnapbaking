@@ -79,7 +79,7 @@ function FlavourForm({
       </div>
       <label className="variant-check">
         <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
-        <span>上架中（取消勾选后下单页不再出现这个口味）</span>
+        <span>上架中（下架后建批次时不能再选，已经选了它的批次前台也不再显示）</span>
       </label>
 
       <div className="variant-actions">
