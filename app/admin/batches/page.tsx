@@ -1,4 +1,4 @@
-import { getFlavours, usingDemoData } from "@/lib/data";
+import { usingDemoData } from "@/lib/data";
 import { serviceClient } from "@/lib/supabase";
 import { BatchForm } from "@/components/BatchForm";
 import { BatchStatusButtons } from "@/components/BatchStatusButtons";
@@ -13,7 +13,6 @@ const STATUS_LABEL: Record<string, string> = {
 
 export default async function BatchesAdmin() {
   await requireAdmin();
-  const flavours = await getFlavours();
   const db = serviceClient();
 
   const { data: batches } = db
@@ -71,7 +70,7 @@ export default async function BatchesAdmin() {
 
       <section style={{ marginTop: 44 }}>
         <h2>新建批次</h2>
-        <BatchForm flavours={flavours} dbReady={!usingDemoData} />
+        <BatchForm dbReady={!usingDemoData} />
       </section>
     </>
   );

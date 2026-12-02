@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import type { Flavour } from "@/lib/types";
 
 /** 下周同一天的 yyyy-mm-dd / datetime-local 默认值 */
 function iso(d: Date) {
@@ -13,7 +12,7 @@ function isoLocal(d: Date) {
   return `${iso(d)}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-export function BatchForm({ flavours, dbReady }: { flavours: Flavour[]; dbReady: boolean }) {
+export function BatchForm({ dbReady }: { dbReady: boolean }) {
   const now = new Date();
   const sat = new Date(now); sat.setDate(now.getDate() + ((6 - now.getDay() + 7) % 7 || 7));
   const opens = new Date(sat); opens.setHours(10, 0, 0, 0);
@@ -31,7 +30,6 @@ export function BatchForm({ flavours, dbReady }: { flavours: Flavour[]; dbReady:
     slot_start_hour: 14, slot_count: 3, slot_minutes: 60, slot_max_orders: 12,
     open_now: true,
   });
-  const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -47,7 +45,7 @@ export function BatchForm({ flavours, dbReady }: { flavours: Flavour[]; dbReady:
       const res = await fetch("/api/admin/batches", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...f, flavour_ids: picked }),
+        body: JSON.stringify(f),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "创建失败");
@@ -140,24 +138,6 @@ export function BatchForm({ flavours, dbReady }: { flavours: Flavour[]; dbReady:
           例：起始 14、3 段、每段 60 分钟 → 14:00–15:00、15:00–16:00、16:00–17:00
         </p>
       </fieldset>
-
-      {flavours.length > 0 && (
-        <fieldset className="form-block">
-          <legend className="auth-field-label">本期供应口味</legend>
-          <div className="chip-row">
-            {flavours.map((fl) => {
-              const on = picked.includes(fl.id);
-              return (
-                <button key={fl.id} type="button"
-                  className={`pay-method ${on ? "is-on" : ""}`}
-                  onClick={() => setPicked((p) => on ? p.filter((x) => x !== fl.id) : [...p, fl.id])}>
-                  {fl.name_zh}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-      )}
 
       <label className="check-row">
         <input type="checkbox" checked={f.open_now}

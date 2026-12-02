@@ -57,14 +57,13 @@ export function OrderForm({
   const router = useRouter();
   const priceOf = (id: string, fallback: number) => pricing[id]?.price ?? fallback;
 
-  // 这一期卖哪些口味。批次没勾口味时退回到全部在售口味，免得分口味的商品没法下单
-  const inBatch = flavours.filter((f) => batch.flavour_ids.includes(f.id));
-  const batchFlavours = inBatch.length ? inBatch : flavours;
-  // 分不分口味按商品各自的设置：曲奇分，别的商品可以不分
-  const byFlavour = (p: Product) => p.flavour_mode !== "none" && batchFlavours.length > 0;
+  // 能选的口味 = 口味库里上架的口味。只有这一个开关：后台把口味上架，这里就出现
+  const batchFlavours = flavours;
+  // 口味库是空的才退回到只选数量
+  const byFlavour = batchFlavours.length > 0;
   // 所有能买的行
   const lines = products.flatMap((p) => p.variants.flatMap((v) =>
-    byFlavour(p)
+    byFlavour
       ? batchFlavours.map((f) => ({ key: lineKey(v.id, f.id), variant: v, flavour: f as Flavour | null }))
       : [{ key: lineKey(v.id), variant: v, flavour: null as Flavour | null }]
   ));
@@ -216,7 +215,7 @@ export function OrderForm({
           ? "支付页面暂时打不开，名额没有被占用。请稍后再试一次。"
           : "We couldn't open the payment page. Nothing was reserved — please try again shortly.";
       case "unknown flavour":
-        return zh ? "有口味这期不卖了，请刷新页面重新选择。" : "One of those flavours isn't available any more. Refresh and choose again.";
+        return zh ? "有口味已经下架了，请刷新页面重新选择。" : "One of those flavours isn't available any more. Refresh and choose again.";
       case "invalid request":
         return zh ? "请检查姓名、手机和邮箱是否填写正确。" : "Please check your name, phone and email.";
       default:
@@ -377,15 +376,14 @@ export function OrderForm({
                         <div className="variant-controls">
                           <span className={`variant-price ${info.original != null ? "is-sale" : ""}`}>
                             {formatCents(info.price, locale)}
-                            {byFlavour(p) && <small>{zh ? " / 盒" : " / box"}</small>}
+                            {byFlavour && <small>{zh ? " / 盒" : " / box"}</small>}
                           </span>
-                          {!byFlavour(p) && stepper(lineKey(v.id), vName)}
+                          {!byFlavour && stepper(lineKey(v.id), vName)}
                         </div>
                       </div>
 
-                      {/* 分口味的商品：每个口味一行，各自选几盒。
-                          想要一盒巧克力一盒桂花，就两行各加一 */}
-                      {byFlavour(p) && (
+                      {/* 每个口味一行，各自选几盒。想要一盒巧克力一盒桂花，就两行各加一 */}
+                      {byFlavour && (
                         <div className="flavour-rows">
                           {batchFlavours.map((f) => {
                             const fName = zh ? f.name_zh : f.name_en;

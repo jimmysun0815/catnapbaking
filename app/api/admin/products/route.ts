@@ -12,7 +12,6 @@ const Fields = {
   desc_zh: z.string().trim().max(400).nullable().optional(),
   desc_en: z.string().trim().max(400).nullable().optional(),
   image_url: z.string().trim().max(600).nullable().optional(),
-  flavour_mode: z.enum(["none", "single", "mix"]),
   active: z.boolean(),
   sort_order: z.number().int().min(0).max(9999).optional(),
 };
@@ -24,7 +23,7 @@ const columns = (b: z.infer<typeof CreateBody>) => ({
   name_zh: b.name_zh, name_en: b.name_en,
   desc_zh: b.desc_zh || null, desc_en: b.desc_en || null,
   image_url: b.image_url || null,
-  flavour_mode: b.flavour_mode, active: b.active,
+  active: b.active,
 });
 
 export async function POST(req: Request) {

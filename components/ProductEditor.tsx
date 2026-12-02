@@ -3,18 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ImageField } from "./ImageField";
-import type { FlavourMode, Product } from "@/lib/types";
+import type { Product } from "@/lib/types";
 import { DeleteButton } from "./DeleteButton";
 
-// 库里还留着 mix 这个值，但前台的做法是一样的（每盒一种口味，各选各的数量），界面上不再区分
-const MODES: [FlavourMode, string][] = [
-  ["single", "分口味：顾客按口味分别选几盒"],
-  ["none", "不分口味：只选数量"],
-];
 
 /**
  * 商品的新增和编辑。平时收成一个按钮，点开是表单。
- * 规格（盒数、价格、促销）不在这里，在商品下面的规格表里逐行管理。
+ * 规格（盒装大小、价格、促销）在商品下面的规格表里逐行管理；口味在页面底部的口味库里管。
  */
 export function ProductEditor({ product }: { product?: Product }) {
   const router = useRouter();
@@ -27,9 +22,6 @@ export function ProductEditor({ product }: { product?: Product }) {
   const [descZh, setDescZh] = useState(product?.desc_zh ?? "");
   const [descEn, setDescEn] = useState(product?.desc_en ?? "");
   const [image, setImage] = useState<string | null>(product?.image_url ?? null);
-  const [mode, setMode] = useState<FlavourMode>(
-    product ? (product.flavour_mode === "none" ? "none" : "single") : "single"
-  );
   const [active, setActive] = useState(product?.active ?? true);
   const [sort, setSort] = useState(product?.sort_order != null ? String(product.sort_order) : "");
 
@@ -44,7 +36,7 @@ export function ProductEditor({ product }: { product?: Product }) {
           ...(product ? { id: product.id } : {}),
           name_zh: nameZh.trim(), name_en: nameEn.trim(),
           desc_zh: descZh.trim() || null, desc_en: descEn.trim() || null,
-          image_url: image, flavour_mode: mode, active,
+          image_url: image, active,
           ...(sort.trim() ? { sort_order: parseInt(sort, 10) } : {}),
         }),
       });
@@ -77,12 +69,6 @@ export function ProductEditor({ product }: { product?: Product }) {
         <span>商品名（英）</span>
         <input className="field" value={nameEn} placeholder="e.g. Handmade Cookies"
           onChange={(e) => setNameEn(e.target.value)} />
-      </label>
-      <label>
-        <span>口味</span>
-        <select className="field" value={mode} onChange={(e) => setMode(e.target.value as FlavourMode)}>
-          {MODES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-        </select>
       </label>
       <label>
         <span>排序（小的在前）</span>

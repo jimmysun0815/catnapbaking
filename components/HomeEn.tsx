@@ -23,8 +23,8 @@ export function HomeEn({
   const remaining = batch ? Math.max(0, batch.capacity_boxes - batch.boxes_taken) : 0;
   const open = batch?.status === "open" && remaining > 0;
 
-  const inBatch = flavours.filter((f) => batch?.flavour_ids.includes(f.id));
-  const lineup = (inBatch.length ? inBatch : flavours).slice(0, 3);
+  // 展示的口味就是口味库里上架的，和下单页能选的一致
+  const lineup = flavours.slice(0, 3);
 
   const [active, setActive] = useState(0);
   useEffect(() => {

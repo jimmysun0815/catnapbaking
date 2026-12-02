@@ -84,18 +84,18 @@ export async function POST(req: Request) {
     );
   }
 
-  // 口味只能选本期开放的，浏览器传来的 id 不能直接信。
-  // 批次没勾口味时和下单页一样，退回到全部在售口味
-  const inBatch = flavours.filter((f) => batch!.flavour_ids.includes(f.id));
-  const allowed = new Set((inBatch.length ? inBatch : flavours).map((f) => f.id));
+  // 能选的口味 = 口味库里上架的口味，和下单页同一个口径。浏览器传来的 id 不能直接信
+  const allowed = new Set(flavours.map((f) => f.id));
   for (const l of valid) {
-    const byFlavour = l.product.flavour_mode !== "none" && allowed.size > 0;
-    // 分口味的商品每一行都必须带口味，否则烘焙清单上不知道该烤哪种
-    if (byFlavour ? !(l.flavourId && allowed.has(l.flavourId)) : false) {
-      return NextResponse.json({ error: "unknown flavour" }, { status: 400 });
+    if (allowed.size > 0) {
+      // 每一行都必须带口味，否则烘焙清单上不知道该烤哪种
+      if (!(l.flavourId && allowed.has(l.flavourId))) {
+        return NextResponse.json({ error: "unknown flavour" }, { status: 400 });
+      }
+    } else {
+      // 口味库是空的：只按数量卖，不记口味
+      l.flavourId = null; l.flavour = null;
     }
-    // 不分口味的商品不记口味，传了也丢掉
-    if (!byFlavour) { l.flavourId = null; l.flavour = null; }
   }
 
   let created: Awaited<ReturnType<typeof createPendingOrder>>;
