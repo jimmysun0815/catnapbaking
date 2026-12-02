@@ -1,4 +1,5 @@
 import { SITE_URL } from "./site";
+import { C, emailLayout, esc, para } from "./email-layout";
 
 /**
  * 商业邮件的合规要素。
@@ -34,44 +35,33 @@ function paragraphs(body: string): string {
     .split(/\n\s*\n/)
     .map((p) => p.trim())
     .filter(Boolean)
-    .map((p) => `<p style="margin:0 0 16px;line-height:1.85">${escapeHtml(p).replace(/\n/g, "<br />")}</p>`)
+    .map((p) => para(esc(p).replace(/\n/g, "<br />")))
     .join("");
 }
 
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
-
 /**
- * 群发邮件的 HTML。页脚三要素齐全，不可省略。
+ * 群发邮件的 HTML。版式和订单邮件同一套；页脚的 CASL 三要素
+ * （发件人身份、实体地址、退订链接）齐全，不可省略。
  */
 export function campaignHtml(opts: {
   body: string;
   token: string;
   locale: "zh" | "en";
+  preheader?: string;
 }): string {
   const zh = opts.locale === "zh";
   const unsub = unsubscribeUrl(opts.token);
   const why = zh
     ? "您收到这封邮件，是因为您在我们网站上留下了邮箱并同意接收通知。"
     : "You are receiving this because you signed up for updates on our website.";
-  const unsubLabel = zh ? "退订" : "Unsubscribe";
 
-  return `<!doctype html><html lang="${zh ? "zh-CN" : "en-CA"}"><body style="margin:0;background:#f5f0e6">
-  <div style="max-width:560px;margin:0 auto;padding:32px 24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#33241e;font-size:15px">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:28px">
-      <img src="${SITE_URL}/brand/cat-nap-mark-128.png" width="38" height="38" alt="" style="border-radius:50%" />
-      <strong style="font-size:15px;letter-spacing:.04em">不太甜研究所 · Cat Nap Baking</strong>
-    </div>
-    ${paragraphs(opts.body)}
-    <hr style="border:0;border-top:1px solid rgba(51,36,30,.18);margin:32px 0 16px" />
-    <div style="color:#826b5a;font-size:11.5px;line-height:1.8">
+  return emailLayout({
+    lang: opts.locale,
+    preheader: opts.preheader ?? opts.body.split("\n")[0].slice(0, 80),
+    body: paragraphs(opts.body),
+    footer: `
       <p style="margin:0 0 6px">${why}</p>
-      <p style="margin:0 0 6px">${escapeHtml(SENDER_NAME)} · ${escapeHtml(SENDER_ADDRESS)}</p>
-      <p style="margin:0"><a href="${unsub}" style="color:#b65f3e">${unsubLabel}</a></p>
-    </div>
-  </div>
-</body></html>`;
+      <p style="margin:0 0 6px">${esc(SENDER_NAME)} · ${esc(SENDER_ADDRESS)}</p>
+      <p style="margin:0"><a href="${unsub}" style="color:${C.clay}">${zh ? "退订" : "Unsubscribe"}</a></p>`,
+  });
 }

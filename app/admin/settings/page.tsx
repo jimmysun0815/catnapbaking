@@ -64,6 +64,14 @@ export default async function SettingsAdmin() {
         </p>
         <EmailTest configured={mail.configured} senderName={mail.sender.name}
           senderAddress={mail.sender.address} source={mail.sender.source} defaultTo={admin?.email ?? ""} />
+        <p className="admin-sub" style={{ marginTop: 14 }}>
+          看邮件长什么样（用示例订单，不会发出）：
+          {" "}<a className="link-btn" href="/admin/email-preview?type=receipt&lang=zh" target="_blank">订单确认</a>
+          {" · "}<a className="link-btn" href="/admin/email-preview?type=receipt&lang=en" target="_blank">英文版</a>
+          {" · "}<a className="link-btn" href="/admin/email-preview?type=reminder&lang=zh" target="_blank">取货提醒</a>
+          {" · "}<a className="link-btn" href="/admin/email-preview?type=test" target="_blank">测试邮件</a>
+          <br />登录验证码邮件的模板在代码仓库的 <code>supabase/templates/</code>，要手动贴进 Supabase 后台，说明见同目录的 README。
+        </p>
       </section>
 
       <section style={{ marginTop: 52 }}>

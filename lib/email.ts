@@ -2,14 +2,15 @@ import { serviceClient } from "./supabase";
 import { formatCents } from "./money";
 import { SITE_URL } from "./site";
 import { getSender } from "./sender";
+import { getWeChatContact, type WeChatContact } from "./contact";
 import { fmtDay, fmtSlot } from "./time";
 import type { Locale } from "./types";
 import { ITEMS_WITH_FLAVOUR, itemLabel, shortOrderNo } from "./order-label";
+import { C, SANS, SERIF, button, emailLayout, esc, eyebrow, field, heading, panel, para } from "./email-layout";
 
 /**
- * 邮件走 Resend。
- * 注意：Supabase 自带的验证码邮件每小时只有几封额度，
- * 上线前必须在 Supabase 后台把 SMTP 换成 Resend，否则开单当天顾客登录不了。
+ * 邮件走 Resend。登录验证码不走这里，走 Supabase 的 SMTP（也已配成 Resend），
+ * 模板在 supabase/templates/。
  */
 const RESEND_KEY = process.env.RESEND_API_KEY;
 
@@ -21,24 +22,6 @@ export async function emailConfig() {
     sender,
     fromDomain: sender.address.split("@")[1] ?? null,
   };
-}
-
-/**
- * 后台「发一封测试邮件」。和收据走同一个发送函数，
- * 失败时把 Resend 的原话返回，比如域名没验证、密钥不对。
- */
-export async function sendTestEmail(to: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (!RESEND_KEY) return { ok: false, error: "RESEND_API_KEY 没有配置（或值为空），邮件只会打印到日志，不会真的发出。" };
-  try {
-    const { from } = await getSender();
-    await send(to, "测试邮件 · 不太甜研究所", shell(`
-      <h1 style="font-size:20px;margin:4px 0 16px">邮件发送正常</h1>
-      <p style="font-size:14px">这是一封从网站后台发出的测试邮件。收到它，说明订单确认和取货提醒也能正常发出。</p>
-      <p style="font-size:12px;color:#726F68">发件人：${esc(from)}</p>`));
-    return { ok: true };
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
-  }
 }
 
 async function send(to: string, subject: string, html: string) {
@@ -54,15 +37,9 @@ async function send(to: string, subject: string, html: string) {
   if (!res.ok) throw new Error(`Resend ${res.status}：${(await res.text()).slice(0, 300)}`);
 }
 
-/** 顾客填的内容要转义后才能拼进 HTML，否则名字里带个 < 就能把邮件排版搞坏 */
-function esc(v: unknown): string {
-  return String(v ?? "").replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-}
-
-type OrderRow = {
+export type OrderRow = {
   id: string; order_no: string; contact_name: string; contact_email: string;
-  subtotal_cents: number; total_cents: number;
+  subtotal_cents: number; total_cents: number; gift_message?: string | null;
   order_items?: Array<{
     quantity: number; unit_price_cents: number; variant_name_zh: string; variant_name_en: string;
     flavours?: { name_zh: string; name_en: string } | null;
@@ -71,38 +48,77 @@ type OrderRow = {
   pickup_slots?: { starts_at: string; ends_at: string } | null;
 };
 
-function shell(inner: string): string {
-  return `
-  <div style="font-family:system-ui,-apple-system,sans-serif;max-width:520px;color:#2A2A26">
-    <table role="presentation" style="border-collapse:collapse;margin-bottom:18px">
-      <tr>
-        <td style="padding-right:10px">
-          <img src="${SITE_URL}/brand/cat-nap-mark-128.png" width="42" height="42" alt=""
-               style="display:block;border-radius:50%;background:#e9bb67" />
-        </td>
-        <td style="font-family:Georgia,serif;font-size:15px;color:#33241e;letter-spacing:.06em">
-          不太甜研究所<br>
-          <span style="font-size:9px;letter-spacing:.14em;color:#8a6853">CAT NAP BAKING</span>
-        </td>
-      </tr>
-    </table>
-    ${inner}
-    <p style="font-size:12px;color:#726F68;border-top:1px solid #D9D5CA;padding-top:12px;margin-top:20px">
-      Cat Nap Baking Ltd. · Richmond, British Columbia
-    </p>
-  </div>`;
+export type BuiltEmail = { subject: string; html: string };
+
+// ---------------------------------------------------------------- 组件
+
+/** 大号三位订单号，取货时报这个 */
+function orderNumber(order: OrderRow, locale: Locale): string {
+  const zh = locale === "zh";
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 4px"><tr>
+    <td style="vertical-align:baseline;padding-right:14px">
+      <div style="font-family:${SANS};font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:${C.muted}">${zh ? "订单号" : "Order no."}</div>
+      <div style="font-family:${SERIF};font-size:46px;line-height:1.1;font-weight:500;letter-spacing:.04em;color:${C.clay}">${esc(shortOrderNo(order.order_no))}</div>
+    </td>
+    <td style="vertical-align:bottom;padding-bottom:9px;font-family:${SANS};font-size:13px;color:${C.soft}">
+      ${zh ? "取货时报这个号就行" : "Just give this number at pickup"}
+    </td>
+  </tr></table>`;
 }
 
-function pickupBlock(order: OrderRow, locale: Locale): string {
+function itemsTable(order: OrderRow, locale: Locale): string {
+  const zh = locale === "zh";
+  const td = `font-family:${SANS};font-size:15px;color:${C.cocoa};padding:11px 0;border-bottom:1px solid ${C.line}`;
+  const rows = (order.order_items ?? []).map((i) => `<tr>
+      <td style="${td}">${esc(itemLabel(i, locale))} <span style="color:${C.muted}">× ${i.quantity}</span></td>
+      <td style="${td};text-align:right;white-space:nowrap">${formatCents(i.unit_price_cents * i.quantity, locale)}</td>
+    </tr>`).join("");
+
+  // 用了券要把折扣单列出来，否则明细加起来和合计对不上
+  const off = Math.max(0, order.subtotal_cents - order.total_cents);
+  const discount = off > 0 ? `<tr>
+      <td style="${td};color:${C.clay}">${zh ? "优惠" : "Discount"}</td>
+      <td style="${td};color:${C.clay};text-align:right">−${formatCents(off, locale)}</td>
+    </tr>` : "";
+
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid ${C.cocoa};margin:22px 0 0">
+    ${rows}${discount}
+    <tr>
+      <td style="font-family:${SANS};font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:${C.muted};padding:16px 0 0">${zh ? "合计" : "Total"}</td>
+      <td style="font-family:${SERIF};font-size:26px;color:${C.cocoa};text-align:right;padding:12px 0 0;white-space:nowrap">${formatCents(order.total_cents, locale)}</td>
+    </tr>
+  </table>`;
+}
+
+function pickupPanel(order: OrderRow, locale: Locale): string {
   const zh = locale === "zh";
   const slot = order.pickup_slots;
   // 时间一律按店铺时区排。服务器在 UTC，直接 toLocaleString 会差 7–8 小时
   const when = slot ? fmtSlot(slot.starts_at, slot.ends_at, locale) : (zh ? "另行通知" : "To be confirmed");
   const note = zh ? order.batches?.pickup_note_zh : order.batches?.pickup_note_en;
-  return `
-    <p style="font-size:14px"><strong>${zh ? "取货时间" : "Pickup time"}</strong><br>${esc(when)}</p>
-    <p style="font-size:14px"><strong>${zh ? "取货地点" : "Pickup location"}</strong><br>${esc(order.batches?.pickup_address ?? "")}</p>
-    ${note ? `<p style="font-size:13px;color:#5d5a52">${esc(note)}</p>` : ""}`;
+  return panel(
+    field(zh ? "取货时间" : "Pickup time", esc(when)) +
+    field(zh ? "取货地点" : "Pickup location", esc(order.batches?.pickup_address ?? ""), !note) +
+    (note ? `<div style="font-family:${SANS};font-size:13px;line-height:1.75;color:${C.soft};margin-top:14px;padding-top:12px;border-top:1px solid ${C.line}">${esc(note)}</div>` : "")
+  );
+}
+
+/** 加微信。后台没填微信号和二维码时整块不出现 */
+function wechatBlock(w: WeChatContact, locale: Locale): string {
+  if (!w.wechatId && !w.wechatQrUrl) return "";
+  const zh = locale === "zh";
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid ${C.line};margin:26px 0 0"><tr>
+    ${w.wechatQrUrl ? `<td width="104" style="padding:20px 16px 0 0;vertical-align:top">
+      <img src="${esc(w.wechatQrUrl)}" width="96" height="96" alt="${zh ? "微信二维码" : "WeChat QR"}" style="display:block;background:#fff;border:1px solid ${C.line};padding:4px" />
+    </td>` : ""}
+    <td style="padding:20px 0 0;vertical-align:top">
+      <div style="font-family:${SERIF};font-size:17px;color:${C.cocoa};margin:0 0 6px">${zh ? "加我们的微信" : "Add us on WeChat"}</div>
+      <div style="font-family:${SANS};font-size:13px;line-height:1.75;color:${C.soft}">
+        ${zh ? "改取货时间、临时有事，微信上说最快。" : "The quickest way to reach us about your pickup."}
+        ${w.wechatId ? `<br>${zh ? "微信号" : "WeChat ID"}：<b style="color:${C.cocoa}">${esc(w.wechatId)}</b>` : ""}
+      </div>
+    </td>
+  </tr></table>`;
 }
 
 /**
@@ -117,6 +133,79 @@ function subject(zhTitle: string, enTitle: string, order: OrderRow, locale: Loca
     : `${enTitle} · ${day ? `Pickup ${day} · ` : ""}Order ${no} · Cat Nap Baking`;
 }
 
+// ---------------------------------------------------------------- 三种邮件（纯函数，后台可以拿来预览）
+
+export function receiptEmail(order: OrderRow, locale: Locale, wechat: WeChatContact): BuiltEmail {
+  const zh = locale === "zh";
+  const name = order.contact_name?.trim();
+  const when = order.pickup_slots ? fmtSlot(order.pickup_slots.starts_at, order.pickup_slots.ends_at, locale) : "";
+  const body =
+    eyebrow(zh ? "订单确认 · Order confirmed" : "Order confirmed") +
+    heading(zh ? `谢谢${name ? `，${esc(name)}` : ""}，我们开始准备了` : `Thank you${name ? `, ${esc(name)}` : ""} — we're on it`) +
+    para(zh
+      ? "付款已经收到。曲奇会在取货当天新鲜烤好，按下面的时间来取就行。"
+      : "Payment received. Your cookies are baked fresh for pickup day — see you at the time below.", { muted: true }) +
+    orderNumber(order, locale) +
+    itemsTable(order, locale) +
+    (order.gift_message ? `<div style="height:14px"></div>` + para(`${zh ? "礼品留言" : "Gift message"}：${esc(order.gift_message)}`, { muted: true, size: 13 }) : "") +
+    pickupPanel(order, locale) +
+    para(zh ? "取货前一天我们会再发一封提醒。" : "We'll send a reminder the day before.", { muted: true, size: 13 }) +
+    button(`${SITE_URL}/${locale}/account`, zh ? "查看我的订单" : "View my orders") +
+    wechatBlock(wechat, locale) +
+    `<div style="height:18px"></div>` +
+    para(zh ? "6 个及以上整售，GST 零税率。" : "Boxes of 6 or more are GST zero-rated.", { muted: true, size: 11.5 });
+
+  return {
+    subject: subject("订单确认", "Order confirmed", order, locale),
+    html: emailLayout({
+      lang: locale,
+      preheader: zh
+        ? `订单 ${shortOrderNo(order.order_no)}${when ? ` · ${when} 取货` : ""}`
+        : `Order ${shortOrderNo(order.order_no)}${when ? ` · pickup ${when}` : ""}`,
+      body,
+    }),
+  };
+}
+
+export function reminderEmail(order: OrderRow, locale: Locale, wechat: WeChatContact): BuiltEmail {
+  const zh = locale === "zh";
+  const when = order.pickup_slots ? fmtSlot(order.pickup_slots.starts_at, order.pickup_slots.ends_at, locale) : "";
+  const body =
+    eyebrow(zh ? "取货提醒 · Pickup tomorrow" : "Pickup tomorrow") +
+    heading(zh ? "明天来取曲奇" : "Your cookies are ready tomorrow") +
+    para(zh ? "曲奇明天新鲜出炉，按你选的时间来就好。" : "They come out of the oven tomorrow. Come by at the time you picked.", { muted: true }) +
+    orderNumber(order, locale) +
+    pickupPanel(order, locale) +
+    para(zh ? "来不了的话，提前在微信上说一声，我们帮你改时间。" : "Can't make it? Let us know ahead of time and we'll sort out another time.", { muted: true, size: 13 }) +
+    wechatBlock(wechat, locale);
+
+  return {
+    subject: subject("明天取货提醒", "Pickup tomorrow", order, locale),
+    html: emailLayout({
+      lang: locale,
+      preheader: zh ? `订单 ${shortOrderNo(order.order_no)} · ${when}` : `Order ${shortOrderNo(order.order_no)} · ${when}`,
+      body,
+    }),
+  };
+}
+
+export function testEmail(from: string): BuiltEmail {
+  return {
+    subject: "测试邮件 · 不太甜研究所",
+    html: emailLayout({
+      lang: "zh",
+      preheader: "邮件发送正常",
+      body:
+        eyebrow("测试邮件 · Test") +
+        heading("邮件发送正常") +
+        para("这是一封从网站后台发出的测试邮件。收到它，说明订单确认和取货提醒也能正常发出。", { muted: true }) +
+        panel(field("发件人", esc(from), true)),
+    }),
+  };
+}
+
+// ---------------------------------------------------------------- 发送
+
 async function loadOrder(orderId: string): Promise<OrderRow | null> {
   const db = serviceClient();
   if (!db) return null;
@@ -130,56 +219,52 @@ async function loadOrder(orderId: string): Promise<OrderRow | null> {
 export async function sendReceipt(orderId: string, locale: Locale = "zh") {
   const order = await loadOrder(orderId);
   if (!order?.contact_email) return;
-
-  const zh = locale === "zh";
-  const rows = (order.order_items ?? []).map((i) =>
-    `<tr>
-       <td style="padding:6px 0">${esc(itemLabel(i, locale))} × ${i.quantity}</td>
-       <td style="padding:6px 0;text-align:right">${formatCents(i.unit_price_cents * i.quantity, locale)}</td>
-     </tr>`
-  ).join("");
-
-  // 用了券要把折扣单列出来，否则明细加起来和合计对不上
-  const off = Math.max(0, order.subtotal_cents - order.total_cents);
-  const discountRow = off > 0
-    ? `<tr><td style="padding:6px 0;color:#b65f3e">${zh ? "优惠" : "Discount"}</td>
-           <td style="padding:6px 0;text-align:right;color:#b65f3e">−${formatCents(off, locale)}</td></tr>`
-    : "";
-
-  const html = shell(`
-    <h1 style="font-size:20px;margin:4px 0 16px">${zh ? "感谢下单，" : "Thank you, "}${esc(order.contact_name)}</h1>
-    <p style="font-size:14px">${zh ? "订单号" : "Order"} <strong style="font-size:18px">${esc(shortOrderNo(order.order_no))}</strong>${zh ? "（取货时报这个号）" : " (give this number at pickup)"}</p>
-    <table style="width:100%;border-top:1px solid #D9D5CA;border-bottom:1px solid #D9D5CA;font-size:14px;margin:12px 0">
-      ${rows}
-      ${discountRow}
-      <tr><td style="padding:8px 0"><strong>${zh ? "合计" : "Total"}</strong></td>
-          <td style="padding:8px 0;text-align:right"><strong>${formatCents(order.total_cents, locale)}</strong></td></tr>
-    </table>
-    ${pickupBlock(order, locale)}
-    <p style="font-size:13px"><a href="${SITE_URL}/${locale}/account" style="color:#b65f3e">${zh ? "查看我的订单" : "View my orders"}</a></p>
-    <p style="font-size:12px;color:#726F68">${zh ? "6 个及以上整售，GST 零税率。" : "Boxes of 6 or more are GST zero-rated."}</p>`);
-
-  await send(
-    order.contact_email,
-    subject("订单确认", "Order confirmed", order, locale),
-    html
-  );
+  const mail = receiptEmail(order, locale, await getWeChatContact());
+  await send(order.contact_email, mail.subject, mail.html);
 }
 
 /** 取货前一天的提醒 */
 export async function sendPickupReminder(orderId: string, locale: Locale = "zh") {
   const order = await loadOrder(orderId);
   if (!order?.contact_email) return;
-  const zh = locale === "zh";
+  const mail = reminderEmail(order, locale, await getWeChatContact());
+  await send(order.contact_email, mail.subject, mail.html);
+}
 
-  const html = shell(`
-    <h1 style="font-size:20px;margin:4px 0 16px">${zh ? "明天来取曲奇" : "Your cookies are ready tomorrow"}</h1>
-    <p style="font-size:14px">${zh ? "订单号" : "Order"} <strong style="font-size:18px">${esc(shortOrderNo(order.order_no))}</strong>${zh ? "，取货时报这个号即可。" : " — give this number at pickup."}</p>
-    ${pickupBlock(order, locale)}`);
+/**
+ * 后台「发一封测试邮件」。和收据走同一个发送函数，
+ * 失败时把 Resend 的原话返回，比如域名没验证、密钥不对。
+ */
+export async function sendTestEmail(to: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!RESEND_KEY) return { ok: false, error: "RESEND_API_KEY 没有配置（或值为空），邮件只会打印到日志，不会真的发出。" };
+  try {
+    const { from } = await getSender();
+    const mail = testEmail(from);
+    await send(to, mail.subject, mail.html);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
 
-  await send(
-    order.contact_email,
-    subject("明天取货提醒", "Pickup tomorrow", order, locale),
-    html
-  );
+/** 后台预览用的示例订单，字段和真实订单一致 */
+export function sampleOrder(): OrderRow {
+  const day = new Date(Date.now() + 2 * 86400_000);
+  day.setUTCHours(1, 0, 0, 0);   // 温哥华前一天 18:00
+  return {
+    id: "preview", order_no: "CN-261211-007", contact_name: "林小姐", contact_email: "preview@example.com",
+    subtotal_cents: 7200, total_cents: 6480, gift_message: "生日快乐！",
+    order_items: [
+      { quantity: 1, unit_price_cents: 2600, variant_name_zh: "6 个装", variant_name_en: "Box of 6",
+        flavours: { name_zh: "经典巧克力曲奇", name_en: "Classic Chocolate Chip" } },
+      { quantity: 1, unit_price_cents: 4600, variant_name_zh: "12 个礼盒", variant_name_en: "Gift Box of 12",
+        flavours: { name_zh: "桂花乌龙", name_en: "Osmanthus Oolong" } },
+    ],
+    batches: {
+      pickup_address: "Richmond, BC（下单后邮件告知具体地址）",
+      pickup_note_zh: "取货时报订单号。冷藏可放 5 天，室温 2 天。",
+      pickup_note_en: "Give your order number at pickup. Keeps 5 days refrigerated, 2 days at room temperature.",
+    },
+    pickup_slots: { starts_at: day.toISOString(), ends_at: new Date(day.getTime() + 3600_000).toISOString() },
+  };
 }
