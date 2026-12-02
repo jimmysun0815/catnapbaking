@@ -865,6 +865,46 @@ img { max-width: 100%; }
 .flavour-row-name { flex: 1; font-size: 15px; min-width: 0; }
 .flavour-dot { border-radius: 50%; flex: none; height: 34px; object-fit: cover; width: 34px; }
 
+/* 取货核对单。主要在手机上用，按钮要大、一只手点得到 */
+.pickup { margin-top: 18px; max-width: 860px; }
+.pickup-bar { background: #f5f0e6; display: grid; gap: 10px; padding: 10px 0 12px; position: sticky; top: 0; z-index: 5; }
+.pickup-progress { background: rgba(138,104,83,.18); height: 4px; overflow: hidden; }
+.pickup-progress > div { background: #4a6b46; height: 100%; transition: width .3s ease; }
+.pickup-search { align-items: center; color: #8a6853; display: flex; gap: 10px; }
+.pickup-search .field { flex: 1; font-size: 16px; min-width: 0; }
+.pickup-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.pickup-group { margin-top: 26px; }
+.pickup-group > h2 { align-items: baseline; border-bottom: 1px solid #33241e; display: flex; justify-content: space-between; padding-bottom: 8px; }
+.pickup-group > h2 span { color: #826b5a; font-family: "Noto Sans SC", sans-serif; font-size: 12px; font-weight: 400; letter-spacing: .04em; }
+.pickup-card { align-items: flex-start; border-bottom: 1px solid rgba(51,36,30,.12); display: flex; gap: 18px; justify-content: space-between; padding: 16px 0; }
+.pickup-card.is-done { opacity: .55; }
+.pickup-card.is-missed { background: rgba(168,67,58,.05); }
+.pickup-who { flex: 1; min-width: 0; }
+.pickup-name { font-family: "Noto Serif SC", serif; font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
+.pickup-meta { color: #826b5a; display: flex; flex-wrap: wrap; font-size: 12px; gap: 4px 12px; margin-top: 4px; }
+.pickup-meta a { border-bottom: 1px solid currentColor; color: #b65f3e; }
+.pickup-items { color: #33241e; font-size: 14px; line-height: 1.7; list-style: none; margin: 8px 0 0; padding: 0; }
+.pickup-gift { color: #b65f3e; font-size: 12px; margin-top: 6px; }
+.pickup-note { font-size: 16px; margin-top: 10px; }
+.pickup-add-note { margin-top: 10px; }
+.pickup-actions { align-items: flex-end; display: flex; flex: none; flex-direction: column; gap: 10px; }
+.pickup-main { align-items: center; background: #4a6b46; border: 0; color: #f4eadb; cursor: pointer; display: inline-flex; font: inherit; font-size: 15px; gap: 8px; justify-content: center; letter-spacing: .04em; min-height: 48px; min-width: 124px; padding: 0 18px; touch-action: manipulation; }
+.pickup-minor { display: flex; gap: 14px; }
+.pickup-state { align-items: center; color: #4a6b46; display: flex; font-size: 14px; gap: 6px; min-height: 30px; }
+.pickup-card.is-missed .pickup-state { color: #a8433a; }
+@media (max-width: 860px) {
+  /* 手机上左上角有个悬浮的菜单按钮，吸顶条整体往右让开它 */
+  .pickup-bar { padding-left: 46px; padding-top: 14px; }
+}
+@media (max-width: 560px) {
+  .pickup-card { flex-direction: column; gap: 12px; }
+  .pickup-actions { align-items: stretch; width: 100%; }
+  /* 文字链接不跟着拉满整行，否则下划线会横贯屏幕 */
+  .pickup-actions > .link-btn { align-self: flex-end; padding: 6px 0; }
+  .pickup-main { width: 100%; }
+  .pickup-minor { justify-content: space-between; }
+}
+
 /* 订单页：按批次分组，可折叠 */
 .order-group { border-top: 1px solid #33241e; margin-top: 30px; padding-bottom: 6px; }
 .order-group > summary { align-items: center; cursor: pointer; display: flex; flex-wrap: wrap; gap: 10px 14px; list-style: none; padding: 16px 0 12px; }

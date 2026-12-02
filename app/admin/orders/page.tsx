@@ -112,6 +112,7 @@ export default async function OrdersAdmin() {
                           <td style={{ color: "#6c5042" }}>
                             {o.items.map((i, n) => <div key={n}>{itemLabel(i)} × {i.quantity}</div>)}
                             {o.gift_message && <div style={{ color: "#b65f3e", fontSize: 11, marginTop: 4 }}>礼品留言：{o.gift_message}</div>}
+                            {o.admin_note && <div style={{ color: "#826b5a", fontSize: 11, marginTop: 4 }}>备注：{o.admin_note}</div>}
                           </td>
                           <td style={{ color: "#826b5a" }}>{CHANNEL[o.channel] ?? o.channel}</td>
                           <td style={{ color: "#826b5a" }}>{o.payment_method ? METHOD[o.payment_method] ?? o.payment_method : "—"}</td>

@@ -111,6 +111,9 @@ export type Order = {
   fee_cents: number;
   payment_method: string | null;
   gift_message: string | null;
+  /** 店主写的备注，取货核对时用。顾客看不到 */
+  admin_note?: string | null;
+  picked_up_at?: string | null;
   created_at: string;
   paid_at: string | null;
   items: OrderItem[];
