@@ -865,6 +865,16 @@ img { max-width: 100%; }
 .flavour-row-name { flex: 1; font-size: 15px; min-width: 0; }
 .flavour-dot { border-radius: 50%; flex: none; height: 34px; object-fit: cover; width: 34px; }
 
+/* 订单页：按批次分组，可折叠 */
+.order-group { border-top: 1px solid #33241e; margin-top: 30px; padding-bottom: 6px; }
+.order-group > summary { align-items: center; cursor: pointer; display: flex; flex-wrap: wrap; gap: 10px 14px; list-style: none; padding: 16px 0 12px; }
+.order-group > summary::-webkit-details-marker { display: none; }
+.order-group > summary::before { color: #8a6853; content: "＋"; font-size: 14px; width: 16px; }
+.order-group[open] > summary::before { content: "－"; }
+.order-group-name { font-family: "Noto Serif SC", serif; font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
+.order-group-meta { color: #826b5a; font-size: 12px; }
+.order-group-stats { color: #6c5042; font-size: 12.5px; margin-left: auto; }
+
 /* 批次编辑里的自取时段 */
 .slot-edit-list { display: grid; gap: 8px; }
 .slot-edit-row { align-items: center; color: #826b5a; display: flex; flex-wrap: wrap; font-size: 12px; gap: 8px; }

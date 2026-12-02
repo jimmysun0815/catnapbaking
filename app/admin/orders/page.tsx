@@ -2,6 +2,9 @@ import { getOrders } from "@/lib/data";
 import { formatCents } from "@/lib/money";
 import { requireAdmin } from "@/lib/admin-guard";
 import { itemLabel } from "@/lib/order-label";
+import { serviceClient } from "@/lib/supabase";
+import { BATCHES } from "@/lib/seed";
+import { fmtDay } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
@@ -18,9 +21,31 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 const CHANNEL: Record<string, string> = { web: "网站", wechat: "微信群", b2b: "企业礼盒", platform: "平台" };
 const METHOD: Record<string, string> = { card: "信用卡", wechat_pay: "微信支付", alipay: "支付宝", etransfer: "e-Transfer", cash: "现金" };
 
+const BATCH_STATUS: Record<string, string> = {
+  draft: "草稿", open: "开放中", closed: "已截单", completed: "已完成", cancelled: "已取消",
+};
+/** 算进成交的状态 */
+const SOLD = ["paid", "packed", "picked_up", "no_show"];
+
+type BatchInfo = { id: string; name_zh: string; status: string; opens_at: string; closes_at: string };
+
 export default async function OrdersAdmin() {
   await requireAdmin();
-  const orders = await getOrders();
+  const db = serviceClient();
+  const [orders, batchRows] = await Promise.all([
+    getOrders(),
+    db
+      ? db.from("batches").select("id, name_zh, status, opens_at, closes_at")
+          .order("opens_at", { ascending: false }).then((r) => (r.data ?? []) as BatchInfo[])
+      : Promise.resolve(BATCHES as BatchInfo[]),
+  ]);
+
+  // 一个批次一组，新的在前。批次被删掉了但订单还在的，归到最后的「其他」
+  const groups: { batch: BatchInfo | null; orders: typeof orders }[] = batchRows
+    .map((b) => ({ batch: b, orders: orders.filter((o) => o.batch_id === b.id) }));
+  const known = new Set(batchRows.map((b) => b.id));
+  const orphans = orders.filter((o) => !known.has(o.batch_id));
+  if (orphans.length) groups.push({ batch: null, orders: orphans });
 
   return (
     <>
@@ -28,41 +53,80 @@ export default async function OrdersAdmin() {
         <div>
           <div className="section-index">orders</div>
           <h1>订单</h1>
+          <p className="admin-sub">
+            按批次分组。正在进行的批次（开放中、已截单待取货）默认展开，已完成和已取消的收起，点标题可以展开。
+          </p>
         </div>
-        <span className="admin-sub">{orders.length} 单</span>
+        <span className="admin-sub">共 {orders.length} 单</span>
       </div>
 
-      <div className="table-scroll" style={{ marginTop: 26 }}>
-        <table className="admin-table" style={{ minWidth: 760 }}>
-          <thead>
-            <tr>
-              <th>订单号</th><th>顾客</th><th>明细</th><th>渠道</th><th>支付</th><th>状态</th><th className="num">金额</th>
-            </tr>
-          </thead>
-          <tbody>
-            {orders.map((o) => {
-              const s = STATUS[o.status] ?? { label: o.status, cls: "pill-quiet" };
-              return (
-                <tr key={o.id}>
-                  <td>{o.order_no}</td>
-                  <td>
-                    <div>{o.contact_name}</div>
-                    <div style={{ color: "#826b5a", fontSize: 11 }}>{o.contact_phone}</div>
-                  </td>
-                  <td style={{ color: "#6c5042" }}>
-                    {o.items.map((i, n) => <div key={n}>{itemLabel(i)} × {i.quantity}</div>)}
-                    {o.gift_message && <div style={{ color: "#b65f3e", fontSize: 11, marginTop: 4 }}>礼品留言：{o.gift_message}</div>}
-                  </td>
-                  <td style={{ color: "#826b5a" }}>{CHANNEL[o.channel] ?? o.channel}</td>
-                  <td style={{ color: "#826b5a" }}>{o.payment_method ? METHOD[o.payment_method] ?? o.payment_method : "—"}</td>
-                  <td><span className={`pill ${s.cls}`}>{s.label}</span></td>
-                  <td className="num">{formatCents(o.total_cents)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      {groups.length === 0 && <p className="notice-box" style={{ marginTop: 26 }}>还没有批次。</p>}
+
+      {groups.map(({ batch, orders: list }) => {
+        const sold = list.filter((o) => SOLD.includes(o.status));
+        const boxes = sold.reduce((n, o) => n + o.items.reduce((m, i) => m + i.quantity, 0), 0);
+        const revenue = sold.reduce((n, o) => n + o.total_cents, 0);
+        // 还在进行中的批次直接展开：开放中的在接单，已截单的还在备货和等取货
+        const current = batch ? ["open", "closed"].includes(batch.status) : false;
+
+        return (
+          <details key={batch?.id ?? "orphans"} className="order-group" open={current}>
+            <summary>
+              <span className="order-group-name">{batch?.name_zh ?? "其他（批次已删除）"}</span>
+              {batch && (
+                <span className={`pill ${batch.status === "open" ? "pill-paid" : "pill-quiet"}`}>
+                  {BATCH_STATUS[batch.status] ?? batch.status}
+                </span>
+              )}
+              {batch && (
+                <span className="order-group-meta">
+                  {fmtDay(batch.opens_at, "zh")} – {fmtDay(batch.closes_at, "zh")}
+                </span>
+              )}
+              <span className="order-group-stats">
+                成交 {sold.length} 单 · {boxes} 盒 · {formatCents(revenue)}
+                {list.length > sold.length && `　另有 ${list.length - sold.length} 单未成交`}
+              </span>
+            </summary>
+
+            {list.length === 0 ? (
+              <p className="admin-sub" style={{ margin: "4px 0 10px" }}>这一批还没有订单。</p>
+            ) : (
+              <div className="table-scroll" style={{ marginTop: 4 }}>
+                <table className="admin-table" style={{ minWidth: 760 }}>
+                  <thead>
+                    <tr>
+                      <th>订单号</th><th>顾客</th><th>明细</th><th>渠道</th><th>支付</th><th>状态</th><th className="num">金额</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {list.map((o) => {
+                      const s = STATUS[o.status] ?? { label: o.status, cls: "pill-quiet" };
+                      return (
+                        <tr key={o.id}>
+                          <td>{o.order_no}</td>
+                          <td>
+                            <div>{o.contact_name}</div>
+                            <div style={{ color: "#826b5a", fontSize: 11 }}>{o.contact_phone}</div>
+                          </td>
+                          <td style={{ color: "#6c5042" }}>
+                            {o.items.map((i, n) => <div key={n}>{itemLabel(i)} × {i.quantity}</div>)}
+                            {o.gift_message && <div style={{ color: "#b65f3e", fontSize: 11, marginTop: 4 }}>礼品留言：{o.gift_message}</div>}
+                          </td>
+                          <td style={{ color: "#826b5a" }}>{CHANNEL[o.channel] ?? o.channel}</td>
+                          <td style={{ color: "#826b5a" }}>{o.payment_method ? METHOD[o.payment_method] ?? o.payment_method : "—"}</td>
+                          <td><span className={`pill ${s.cls}`}>{s.label}</span></td>
+                          <td className="num">{formatCents(o.total_cents)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </details>
+        );
+      })}
     </>
   );
 }
