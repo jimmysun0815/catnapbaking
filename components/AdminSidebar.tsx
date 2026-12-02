@@ -17,7 +17,6 @@ const GROUPS: { title: string; items: { href: string; label: string }[] }[] = [
       { href: "/admin", label: "看板" },
       { href: "/admin/orders", label: "订单" },
       { href: "/admin/bake", label: "烘焙清单" },
-      { href: "/admin/pickup", label: "取货核对" },
       { href: "/admin/analytics", label: "流量来源" },
     ],
   },

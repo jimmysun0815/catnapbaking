@@ -5,6 +5,7 @@ import { itemLabel } from "@/lib/order-label";
 import { serviceClient } from "@/lib/supabase";
 import { BATCHES } from "@/lib/seed";
 import { fmtDay } from "@/lib/time";
+import { OrderFulfilment } from "@/components/OrderFulfilment";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +67,7 @@ export default async function OrdersAdmin() {
         const sold = list.filter((o) => SOLD.includes(o.status));
         const boxes = sold.reduce((n, o) => n + o.items.reduce((m, i) => m + i.quantity, 0), 0);
         const revenue = sold.reduce((n, o) => n + o.total_cents, 0);
+        const pickedUp = sold.filter((o) => o.status === "picked_up").length;
         // 还在进行中的批次直接展开：开放中的在接单，已截单的还在备货和等取货
         const current = batch ? ["open", "closed"].includes(batch.status) : false;
 
@@ -84,7 +86,7 @@ export default async function OrdersAdmin() {
                 </span>
               )}
               <span className="order-group-stats">
-                成交 {sold.length} 单 · {boxes} 盒 · {formatCents(revenue)}
+                成交 {sold.length} 单 · {boxes} 盒 · {formatCents(revenue)} · 已取 {pickedUp}/{sold.length}
                 {list.length > sold.length && `　另有 ${list.length - sold.length} 单未成交`}
               </span>
             </summary>
@@ -93,10 +95,10 @@ export default async function OrdersAdmin() {
               <p className="admin-sub" style={{ margin: "4px 0 10px" }}>这一批还没有订单。</p>
             ) : (
               <div className="table-scroll" style={{ marginTop: 4 }}>
-                <table className="admin-table" style={{ minWidth: 760 }}>
+                <table className="admin-table" style={{ minWidth: 900 }}>
                   <thead>
                     <tr>
-                      <th>订单号</th><th>顾客</th><th>明细</th><th>渠道</th><th>支付</th><th>状态</th><th className="num">金额</th>
+                      <th>订单号</th><th>顾客</th><th>明细</th><th>渠道</th><th>支付</th><th>状态</th><th>取货</th><th className="num">金额</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -112,11 +114,14 @@ export default async function OrdersAdmin() {
                           <td style={{ color: "#6c5042" }}>
                             {o.items.map((i, n) => <div key={n}>{itemLabel(i)} × {i.quantity}</div>)}
                             {o.gift_message && <div style={{ color: "#b65f3e", fontSize: 11, marginTop: 4 }}>礼品留言：{o.gift_message}</div>}
-                            {o.admin_note && <div style={{ color: "#826b5a", fontSize: 11, marginTop: 4 }}>备注：{o.admin_note}</div>}
                           </td>
                           <td style={{ color: "#826b5a" }}>{CHANNEL[o.channel] ?? o.channel}</td>
                           <td style={{ color: "#826b5a" }}>{o.payment_method ? METHOD[o.payment_method] ?? o.payment_method : "—"}</td>
                           <td><span className={`pill ${s.cls}`}>{s.label}</span></td>
+                          <td>
+                            <OrderFulfilment id={o.id} status={o.status}
+                              pickedUpAt={o.picked_up_at ?? null} note={o.admin_note ?? null} />
+                          </td>
                           <td className="num">{formatCents(o.total_cents)}</td>
                         </tr>
                       );
