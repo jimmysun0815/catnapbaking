@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { getCurrentBatch, getFlavours, getProducts, effectivePrice } from "@/lib/data";
+import { getCurrentBatch, getFlavours, getProducts } from "@/lib/data";
+import { priceInfo } from "@/lib/pricing";
 import { content } from "@/lib/content";
 import { Header, Footer } from "@/components/SiteChrome";
 import { getSessionUser } from "@/lib/supabase/server";
@@ -50,7 +51,6 @@ export default async function OrderPage({
         : "That order wasn't paid, so the spot has been released. Your selections are still here — check out again when you're ready.")
     : null;
   const nav = user ? { name: user.name, email: user.email, isAdmin: user.isAdmin } : null;
-  const product = products[0];
 
   // 预热期本页在上面已经 redirect 了，能走到这里必然是 live
   const shell = (children: React.ReactNode) => (
@@ -62,7 +62,8 @@ export default async function OrderPage({
     </div>
   );
 
-  if (!batch) {
+  // 没有开放批次，或者后台把商品全下架了，都没有东西可卖
+  if (!batch || products.length === 0) {
     return shell(
       <section className="empty-shell">
         <div className="section-index">next drop</div>
@@ -74,7 +75,10 @@ export default async function OrderPage({
   }
 
   const remaining = Math.max(0, batch.capacity_boxes - batch.boxes_taken);
-  const prices = Object.fromEntries(product.variants.map((v) => [v.id, effectivePrice(batch, v)]));
+  // 价格在服务端按统一规则算好（批次价 > 促销价 > 常规价），表单只负责展示
+  const pricing = Object.fromEntries(
+    products.flatMap((p) => p.variants).map((v) => [v.id, priceInfo(batch, v)])
+  );
 
   return shell(
     <section className="page-shell order-page">
@@ -103,9 +107,9 @@ export default async function OrderPage({
       <OrderForm
         locale={locale}
         batch={batch}
-        product={product}
+        products={products}
         flavours={flavours}
-        prices={prices}
+        pricing={pricing}
         signedIn={!!user}
         notice={notice}
         prefill={{ name: user?.name ?? "", phone: user?.phone ?? "", email: user?.email ?? "" }}

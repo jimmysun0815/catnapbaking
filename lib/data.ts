@@ -19,10 +19,11 @@ export async function getProducts(): Promise<Product[]> {
     .from("variants").select("*").eq("active", true).order("sort_order");
   if (!products) return PRODUCTS;
 
-  return products.map((p) => ({
+  // 一个规格都没上架的商品不给前台：顾客看得到却买不了
+  return (products.map((p) => ({
     ...p,
     variants: (variants ?? []).filter((v) => v.product_id === p.id) as Variant[],
-  })) as Product[];
+  })) as Product[]).filter((p) => p.variants.length > 0);
 }
 
 export async function getFlavours(): Promise<Flavour[]> {
@@ -30,6 +31,14 @@ export async function getFlavours(): Promise<Flavour[]> {
   if (!db) return FLAVOURS;
   const { data } = await db
     .from("flavours").select("*").eq("active", true).order("sort_order");
+  return (data as Flavour[]) ?? FLAVOURS;
+}
+
+/** 后台专用：连已下架的口味一起返回，否则下架后就没法再上架 */
+export async function getFlavoursForAdmin(): Promise<Flavour[]> {
+  const db = serviceClient();
+  if (!db) return FLAVOURS;
+  const { data } = await db.from("flavours").select("*").order("sort_order");
   return (data as Flavour[]) ?? FLAVOURS;
 }
 
@@ -85,10 +94,8 @@ export async function getCurrentBatch(): Promise<Batch | null> {
   } as Batch;
 }
 
-/** 取有效价格：批次专属价优先，否则用规格常规价 */
-export function effectivePrice(batch: Batch | null, variant: Variant): number {
-  return batch?.prices?.[variant.id] ?? variant.price_cents;
-}
+// 价格规则在 lib/pricing.ts（纯函数，前后端共用）。这里转出一份，老的引用不用改
+export { effectivePrice } from "./pricing";
 
 export async function getOrders(batchId?: string): Promise<Order[]> {
   const db = serviceClient();

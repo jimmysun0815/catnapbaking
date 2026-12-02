@@ -11,6 +11,8 @@ export type Flavour = {
   desc_en: string | null;
   /** 没配图时回退到 CSS 画的曲奇图形 */
   image_url?: string | null;
+  active?: boolean;
+  sort_order?: number;
 };
 
 export type Variant = {
@@ -23,6 +25,11 @@ export type Variant = {
   sort_order: number;
   /** 演示数据里没有这个字段，视为上架 */
   active?: boolean;
+  product_id?: string;
+  /** 促销价。null 表示没有促销。是否生效还要看起止时间，判断见 lib/pricing.ts */
+  sale_price_cents?: number | null;
+  sale_starts_at?: string | null;
+  sale_ends_at?: string | null;
 };
 
 export type Product = {
@@ -34,6 +41,9 @@ export type Product = {
   desc_en: string | null;
   flavour_mode: FlavourMode;
   max_flavours_per_box: number | null;
+  image_url?: string | null;
+  active?: boolean;
+  sort_order?: number;
   variants: Variant[];
 };
 

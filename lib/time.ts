@@ -41,6 +41,14 @@ export function shopWallToDate(wall: string, addMinutes = 0): Date {
   return new Date(utc - OFFSET_MS + addMinutes * 60_000);
 }
 
+/** 把真实时刻变回后台 datetime-local 输入框要的「店铺当地时间」字符串 */
+export function toShopWall(iso: string | Date | null | undefined): string {
+  if (!iso) return "";
+  const p = shopParts(iso);
+  const z = (n: number) => String(n).padStart(2, "0");
+  return `${p.year}-${z(p.month)}-${z(p.day)}T${z(p.hour)}:${z(p.minute)}`;
+}
+
 /** 店铺当地的日历日，形如 2026-12-03。用来判断「是不是明天」 */
 export function shopDateKey(iso: string | Date): string {
   const p = shopParts(iso);

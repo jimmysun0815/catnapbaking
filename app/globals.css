@@ -839,3 +839,29 @@ img { max-width: 100%; }
   .success-seal { height: 92px; margin-bottom: 26px; width: 92px; }
   .pay-row { gap: 14px; }
 }
+
+/* ---------------------------------------------------------- 多商品与促销价（下单页） */
+.product-block + .product-block { margin-top: 34px; }
+.product-head { align-items: center; display: flex; gap: 14px; padding: 22px 0 6px; }
+.product-thumb { border-radius: 50%; flex: none; height: 54px; object-fit: cover; width: 54px; }
+.product-name { font-family: "Noto Serif SC", serif; font-size: 22px; font-weight: 500; letter-spacing: -.03em; margin: 0; }
+.en-site .product-name { font-family: "Space Grotesk", sans-serif; font-weight: 600; }
+.product-desc { color: #6c5042; font-size: 13px; line-height: 1.7; margin: 4px 0 0; }
+.en-site .product-desc { color: #b8b6bf; }
+.variant-sale { align-items: center; display: flex; gap: 8px; margin-top: 7px; }
+.variant-sale s { color: #8a6853; font-size: 13px; }
+.en-site .variant-sale s { color: #b8b6bf; }
+.variant-sale b { background: #b65f3e; color: #fff6eb; font-size: 10.5px; font-weight: 500; letter-spacing: .06em; padding: 3px 7px; }
+.en-site .variant-sale b { background: #ef7159; color: #16182a; }
+.variant-price.is-sale { color: #b65f3e; }
+.en-site .variant-price.is-sale { color: #f2c879; }
+
+/* ---------------------------------------------------------- 后台：商品编辑 */
+.editor-panel { background: #ece1ce; flex-basis: 100%; margin-top: 4px; }
+.variant-form textarea.field { font: inherit; font-size: 14px; line-height: 1.7; resize: vertical; }
+.image-field-label { color: #8a6853; display: block; font-size: 10px; letter-spacing: .12em; margin-bottom: 8px; text-transform: uppercase; }
+.image-field-row { align-items: center; display: flex; flex-wrap: wrap; gap: 16px; }
+.image-field-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 14px; }
+.image-thumb { background: #ded1bb; display: block; height: 84px; object-fit: cover; width: 84px; }
+.image-thumb-sm { height: 48px; width: 48px; }
+.image-thumb-empty { align-items: center; color: #8a6853; display: flex; font-size: 10px; justify-content: center; letter-spacing: .1em; }
