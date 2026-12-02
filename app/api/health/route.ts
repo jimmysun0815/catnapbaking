@@ -20,6 +20,13 @@ export async function GET() {
       : /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY ?? "") ? "LIVE"
       : "unknown",
     mock_payments: mockPaymentsEnabled,
+    stripe_webhook_secret_set: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
+    // 排查「后台明明配了却读不到」用：只列变量名，不回显任何值。
+    // 名字对不上（多空格、大小写、叫法不同）一眼就能看出来
+    stripe_env_names: Object.keys(process.env).filter((k) => /stripe/i.test(k)).sort(),
+    // 线上域名走的是 production。变量只勾了 Preview 时，这里会看到读不到
+    deploy_env: process.env.VERCEL_ENV ?? "local",
+    deploy_commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
     resend_configured: Boolean(process.env.RESEND_API_KEY),
     data_source: isConfigured ? "supabase" : "demo seed",
   };
