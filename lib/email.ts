@@ -52,16 +52,14 @@ export type BuiltEmail = { subject: string; html: string };
 
 // ---------------------------------------------------------------- 组件
 
-/** 大号三位订单号，取货时报这个 */
+/** 订单号：陶土红底色、白字、居中，取货时报这个 */
 function orderNumber(order: OrderRow, locale: Locale): string {
   const zh = locale === "zh";
-  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 4px"><tr>
-    <td style="vertical-align:baseline;padding-right:14px">
-      <div style="font-family:${SANS};font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:${C.muted}">${zh ? "订单号" : "Order no."}</div>
-      <div style="font-family:${SERIF};font-size:46px;line-height:1.1;font-weight:500;letter-spacing:.04em;color:${C.clay}">${esc(shortOrderNo(order.order_no))}</div>
-    </td>
-    <td style="vertical-align:bottom;padding-bottom:9px;font-family:${SANS};font-size:13px;color:${C.soft}">
-      ${zh ? "取货时报这个号就行" : "Just give this number at pickup"}
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.clay};margin:20px 0 6px"><tr>
+    <td align="center" style="padding:20px 12px 18px">
+      <div style="font-family:${SANS};font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#f8e3d6">${zh ? "订单号 · Order no." : "Order no."}</div>
+      <div style="font-family:${SERIF};font-size:56px;line-height:1.1;font-weight:700;letter-spacing:.08em;padding-left:.08em;color:#ffffff;margin:4px 0 6px">${esc(shortOrderNo(order.order_no))}</div>
+      <div style="font-family:${SANS};font-size:13px;color:#f8e3d6">${zh ? "取货时报这个号就行" : "Just give this number at pickup"}</div>
     </td>
   </tr></table>`;
 }
@@ -136,11 +134,10 @@ function subject(zhTitle: string, enTitle: string, order: OrderRow, locale: Loca
 
 export function receiptEmail(order: OrderRow, locale: Locale, wechat: WeChatContact): BuiltEmail {
   const zh = locale === "zh";
-  const name = order.contact_name?.trim();
   const when = order.pickup_slots ? fmtSlot(order.pickup_slots.starts_at, order.pickup_slots.ends_at, locale) : "";
   const body =
     eyebrow(zh ? "订单确认 · Order confirmed" : "Order confirmed") +
-    heading(zh ? `谢谢${name ? `，${esc(name)}` : ""}，我们开始准备了` : `Thank you${name ? `, ${esc(name)}` : ""} — we're on it`) +
+    heading(zh ? "谢谢，我们开始准备了" : "Thank you — we're on it") +
     para(zh
       ? "付款已经收到。曲奇会在取货当天新鲜烤好，按下面的时间来取就行。"
       : "Payment received. Your cookies are baked fresh for pickup day — see you at the time below.", { muted: true }) +
@@ -261,8 +258,8 @@ export function sampleOrder(): OrderRow {
     ],
     batches: {
       pickup_address: "Richmond, BC（下单后邮件告知具体地址）",
-      pickup_note_zh: "取货时报订单号。冷藏可放 5 天，室温 2 天。",
-      pickup_note_en: "Give your order number at pickup. Keeps 5 days refrigerated, 2 days at room temperature.",
+      pickup_note_zh: "取货时请报订单号。请在五天之内享用。",
+      pickup_note_en: "Give your order number at pickup. Best enjoyed within 5 days.",
     },
     pickup_slots: { starts_at: day.toISOString(), ends_at: new Date(day.getTime() + 3600_000).toISOString() },
   };

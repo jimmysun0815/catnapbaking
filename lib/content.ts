@@ -79,7 +79,7 @@ export const zh = {
   faq: {
     title: "常见问题",
     items: [
-      { q: "怎么保存？", a: "室温密封 2 天，冷藏 5 天。吃之前烤箱 150°C 回炉 3 分钟，口感接近刚出炉。" },
+      { q: "怎么保存？", a: "请在五天之内享用。吃之前烤箱 150°C 回炉 3 分钟，口感接近刚出炉。" },
       { q: "有什么过敏原？", a: "含小麦、鸡蛋、牛奶、大豆。厨房同时处理坚果，无法保证完全无坚果交叉污染。" },
       { q: "可以改单或退款吗？", a: "截单前可改可退。截单后已进入生产，不接受退款，但可以改由他人代取。" },
       { q: "能送货吗？", a: "目前只做定点自取。配送在计划中，开通后会在群里通知。" },
@@ -150,7 +150,7 @@ export const en = {
   faq: {
     title: "Questions",
     items: [
-      { q: "How should I store them?", a: "Sealed at room temperature for 2 days, refrigerated for 5. Warm at 150°C for 3 minutes to bring them back." },
+      { q: "How should I store them?", a: "Best enjoyed within 5 days. Warm at 150°C for 3 minutes to bring them back." },
       { q: "What are the allergens?", a: "Contains wheat, egg, milk and soy. Our kitchen also handles nuts, so we cannot guarantee a nut-free product." },
       { q: "Can I change or cancel?", a: "Yes, any time before ordering closes. After that we've already started baking, but someone else can collect for you." },
       { q: "Do you deliver?", a: "Not yet. Pickup only for now. Delivery is planned and we'll announce it when it opens." },

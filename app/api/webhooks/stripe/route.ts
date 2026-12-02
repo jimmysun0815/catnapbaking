@@ -87,11 +87,8 @@ export async function POST(req: Request) {
           paymentIntentRef: pi,
           totalCents: session.amount_total ?? null,
           feeCents: details.feeCents,
-          contact: {
-            name: session.customer_details?.name ?? undefined,
-            phone: session.customer_details?.phone ?? undefined,
-            email: session.customer_details?.email ?? undefined,
-          },
+          // 不用 Stripe 的 customer_details 覆盖联系人：那是持卡人信息，
+          // 可能是帮朋友付款的人。取货认的是顾客在下单页填的取货人
           locale: session.metadata?.locale === "en" ? "en" : "zh",
           moneyReceived: true,
         });

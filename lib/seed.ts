@@ -78,8 +78,8 @@ export const BATCHES: Batch[] = [
     capacity_boxes: 80,
     boxes_taken: 47,
     pickup_address: "Richmond, BC（下单后邮件告知具体地址）",
-    pickup_note_zh: "取货时请出示订单号。冷藏可放 5 天，室温 2 天。",
-    pickup_note_en: "Show your order number at pickup. Keeps 5 days refrigerated, 2 days at room temperature.",
+    pickup_note_zh: "取货时请报订单号。请在五天之内享用。",
+    pickup_note_en: "Give your order number at pickup. Best enjoyed within 5 days.",
     slots: [
       { id: "s-1", starts_at: at(2, 18), ends_at: at(2, 19), max_orders: 12, orders_taken: 12 },
       { id: "s-2", starts_at: at(2, 19), ends_at: at(2, 20), max_orders: 12, orders_taken: 7 },
