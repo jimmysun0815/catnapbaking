@@ -1,17 +1,12 @@
 import { usingDemoData, getFlavoursForAdmin } from "@/lib/data";
 import { serviceClient } from "@/lib/supabase";
 import { BatchForm } from "@/components/BatchForm";
-import { BatchStatusButtons } from "@/components/BatchStatusButtons";
-import { BatchFlavours } from "@/components/BatchFlavours";
+import { BatchRow, type AdminBatch } from "@/components/BatchRow";
 import { FlavourManager } from "@/components/FlavourManager";
 import { requireAdmin } from "@/lib/admin-guard";
-import { fmtDateTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
-const STATUS_LABEL: Record<string, string> = {
-  draft: "草稿", open: "开放中", closed: "已截单", completed: "已完成", cancelled: "已取消",
-};
 
 export default async function BatchesAdmin() {
   await requireAdmin();
@@ -19,7 +14,7 @@ export default async function BatchesAdmin() {
 
   const [{ data: batches }, allFlavours] = await Promise.all([
     db
-      ? db.from("batches").select("*, pickup_slots(id), batch_flavours(flavour_id)")
+      ? db.from("batches").select("*, pickup_slots(*), batch_flavours(flavour_id)")
           .order("opens_at", { ascending: false })
       : Promise.resolve({ data: null }),
     getFlavoursForAdmin(),
@@ -50,24 +45,15 @@ export default async function BatchesAdmin() {
             </thead>
             <tbody>
               {batches.map((b) => (
-                <tr key={b.id}>
-                  <td>{b.name_zh}</td>
-                  <td>
-                    <span className={`pill ${b.status === "open" ? "pill-paid" : "pill-quiet"}`}>
-                      {STATUS_LABEL[b.status] ?? b.status}
-                    </span>
-                  </td>
-                  <td>{fmtDateTime(b.opens_at, "zh")}</td>
-                  <td>{fmtDateTime(b.closes_at, "zh")}</td>
-                  <td className="num">{b.capacity_boxes}</td>
-                  <td className="num">{b.pickup_slots?.length ?? 0}</td>
-                  <td>
-                    <BatchFlavours batchId={b.id} flavours={sellable}
-                      selected={((b.batch_flavours ?? []) as { flavour_id: string }[])
-                        .map((r) => r.flavour_id).filter((id) => sellable.some((f) => f.id === id))} />
-                  </td>
-                  <td><BatchStatusButtons id={b.id} status={b.status} /></td>
-                </tr>
+                <BatchRow key={b.id} flavours={sellable} batch={{
+                  id: b.id, name_zh: b.name_zh, name_en: b.name_en, status: b.status,
+                  opens_at: b.opens_at, closes_at: b.closes_at, capacity_boxes: b.capacity_boxes,
+                  pickup_address: b.pickup_address,
+                  pickup_note_zh: b.pickup_note_zh, pickup_note_en: b.pickup_note_en,
+                  slots: (b.pickup_slots ?? []) as AdminBatch["slots"],
+                  flavour_ids: ((b.batch_flavours ?? []) as { flavour_id: string }[])
+                    .map((r) => r.flavour_id).filter((id) => sellable.some((f) => f.id === id)),
+                }} />
               ))}
             </tbody>
           </table>
