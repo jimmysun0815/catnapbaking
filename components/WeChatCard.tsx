@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { Locale } from "@/lib/types";
 
 /**
- * 付款成功页的「加我们的微信」。
+ * 付款成功页的「添加不太甜研究所的微信」。
  *
  * 微信不对外开放「直接跳到加某个人为好友」的链接，网页能做到的最好是：
  *   手机浏览器：复制微信号 + 唤起微信 App，顾客在微信里粘贴搜索
@@ -46,28 +46,14 @@ export function WeChatCard({
 
   return (
     <section className="wechat-card">
-      <h2>{zh ? "加我们的微信" : "Add us on WeChat"}</h2>
+      <h2>{zh ? "添加不太甜研究所的微信" : "Add Cat Nap Baking on WeChat"}</h2>
       <p>
         {zh
-          ? "取货改时间、临时有事、下期口味预告，都在微信上说。"
-          : "For pickup changes, questions, and next week's flavours."}
+          ? "如需调整取货时间或咨询订单，可通过微信与我们联系。"
+          : "For pickup changes or questions about your order, reach us on WeChat."}
       </p>
 
-      {qrUrl && (
-        // 二维码来自后台上传的存储桶，不走 next/image 的域名白名单
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={qrUrl} alt={zh ? "微信二维码" : "WeChat QR code"} className="wechat-qr" />
-      )}
-      {qrUrl && (
-        <p className="wechat-hint">
-          {env === "wechat"
-            ? (zh ? "长按二维码，识别后添加" : "Press and hold the code to add us")
-            : env === "mobile"
-              ? (zh ? "也可以截图，在微信「扫一扫」里从相册选取" : "Or screenshot it and scan from your album in WeChat")
-              : (zh ? "用手机微信扫一扫" : "Scan with WeChat on your phone")}
-        </p>
-      )}
-
+      {/* 微信号放上面：手机上最常用的是复制微信号去搜，二维码作为补充 */}
       {wechatId && (
         <div className="wechat-id">
           <span>{zh ? "微信号" : "WeChat ID"}</span>
@@ -88,6 +74,21 @@ export function WeChatCard({
           {copied
             ? (zh ? "微信号已复制。在微信里点右上角「+」→「添加朋友」，粘贴搜索即可。" : "ID copied. In WeChat tap + → Add Contacts, then paste.")
             : (zh ? "打开后在「添加朋友」里粘贴搜索" : "Then paste it in Add Contacts")}
+        </p>
+      )}
+
+      {qrUrl && (
+        // 二维码来自后台上传的存储桶，不走 next/image 的域名白名单
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={qrUrl} alt={zh ? "微信二维码" : "WeChat QR code"} className="wechat-qr" />
+      )}
+      {qrUrl && (
+        <p className="wechat-hint">
+          {env === "wechat"
+            ? (zh ? "长按二维码，识别后添加" : "Press and hold the code to add us")
+            : env === "mobile"
+              ? (zh ? "也可以截图，在微信「扫一扫」里从相册选取" : "Or screenshot it and scan from your album in WeChat")
+              : (zh ? "用手机微信扫一扫" : "Scan with WeChat on your phone")}
         </p>
       )}
     </section>

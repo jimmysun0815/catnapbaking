@@ -103,22 +103,21 @@ function pickupPanel(order: OrderRow, locale: Locale): string {
   );
 }
 
-/** 加微信。后台没填微信号和二维码时整块不出现 */
+/** 添加微信。后台没填微信号和二维码时整块不出现。微信号在上，二维码在下 */
 function wechatBlock(w: WeChatContact, locale: Locale): string {
   if (!w.wechatId && !w.wechatQrUrl) return "";
   const zh = locale === "zh";
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid ${C.line};margin:26px 0 0"><tr>
-    ${w.wechatQrUrl ? `<td width="104" style="padding:20px 16px 0 0;vertical-align:top">
-      <img src="${esc(w.wechatQrUrl)}" width="96" height="96" alt="${zh ? "微信二维码" : "WeChat QR"}" style="display:block;background:#fff;border:1px solid ${C.line};padding:4px" />
-    </td>` : ""}
-    <td style="padding:20px 0 0;vertical-align:top">
-      <div style="font-family:${SERIF};font-size:17px;color:${C.cocoa};margin:0 0 6px">${zh ? "加我们的微信" : "Add us on WeChat"}</div>
-      <div style="font-family:${SANS};font-size:13px;line-height:1.75;color:${C.soft}">
-        ${zh ? "改取货时间、临时有事，微信上说最快。" : "The quickest way to reach us about your pickup."}
-        ${w.wechatId ? `<br>${zh ? "微信号" : "WeChat ID"}：<b style="color:${C.cocoa}">${esc(w.wechatId)}</b>` : ""}
-      </div>
-    </td>
-  </tr></table>`;
+  return `<div style="border-top:1px solid ${C.line};margin:26px 0 0;padding:20px 0 0">
+    <div style="font-family:${SERIF};font-size:17px;color:${C.cocoa};margin:0 0 6px">${zh ? "添加不太甜研究所的微信" : "Add Cat Nap Baking on WeChat"}</div>
+    <div style="font-family:${SANS};font-size:13px;line-height:1.75;color:${C.soft}">
+      ${zh ? "如需调整取货时间或咨询订单，可通过微信与我们联系。" : "For pickup changes or questions about your order, reach us on WeChat."}
+    </div>
+    ${w.wechatId ? `<div style="font-family:${SANS};font-size:14px;color:${C.soft};margin:12px 0 0">
+      ${zh ? "微信号" : "WeChat ID"}&nbsp;&nbsp;<b style="font-size:16px;letter-spacing:.04em;color:${C.cocoa}">${esc(w.wechatId)}</b>
+    </div>` : ""}
+    ${w.wechatQrUrl ? `<img src="${esc(w.wechatQrUrl)}" width="120" height="120" alt="${zh ? "微信二维码" : "WeChat QR"}"
+      style="display:block;margin:14px 0 0;background:#fff;border:1px solid ${C.line};padding:5px" />` : ""}
+  </div>`;
 }
 
 /**
@@ -176,7 +175,7 @@ export function reminderEmail(order: OrderRow, locale: Locale, wechat: WeChatCon
     para(zh ? "曲奇明天新鲜出炉，按你选的时间来就好。" : "They come out of the oven tomorrow. Come by at the time you picked.", { muted: true }) +
     orderNumber(order, locale) +
     pickupPanel(order, locale) +
-    para(zh ? "来不了的话，提前在微信上说一声，我们帮你改时间。" : "Can't make it? Let us know ahead of time and we'll sort out another time.", { muted: true, size: 13 }) +
+    para(zh ? "如需调整取货时间，请提前通过微信与我们联系。" : "If you need to change your pickup time, please contact us on WeChat in advance.", { muted: true, size: 13 }) +
     wechatBlock(wechat, locale);
 
   return {

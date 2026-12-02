@@ -77,7 +77,7 @@ export default async function SettingsAdmin() {
       <section style={{ marginTop: 52 }}>
         <h2 style={{ margin: 0 }}>微信</h2>
         <p className="admin-sub">
-          顾客付款成功后，成功页会显示「加我们的微信」：二维码、微信号，手机上还有「复制微信号，打开微信」按钮。
+          顾客付款成功后，成功页和确认邮件会显示「添加不太甜研究所的微信」：上面是微信号（手机上有「复制微信号，打开微信」按钮），下面是二维码。
         </p>
         <WeChatSettings wechatId={wechat.wechatId} wechatQrUrl={wechat.wechatQrUrl} />
       </section>
