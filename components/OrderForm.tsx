@@ -555,8 +555,8 @@ export function OrderForm({
 
           <p className="summary-note">
             {zh
-              ? "结账页支持信用卡、微信支付、支付宝。名额在结账时锁定 30 分钟，未付款自动释放。"
-              : "Card, WeChat Pay and Alipay at checkout. Your spot is held for 30 minutes."}
+              ? "结账页支持信用卡和支付宝。名额在结账时锁定 30 分钟，未付款自动释放。"
+              : "Card or Alipay at checkout. Your spot is held for 30 minutes."}
             <br />{t.gstNote}
           </p>
         </aside>

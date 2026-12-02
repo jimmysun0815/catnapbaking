@@ -211,6 +211,8 @@ export async function markOrderPaid(args: {
   paymentRef?: string | null;
   paymentIntentRef?: string | null;
   totalCents?: number | null;
+  /** Stripe 实际收的手续费（分）。拿不到就不写，月报会按费率估算 */
+  feeCents?: number | null;
   contact?: Partial<Contact>;
   /** 收据用哪种语言发。不传按中文 */
   locale?: Locale;
@@ -222,7 +224,7 @@ export async function markOrderPaid(args: {
 }): Promise<{ ok: boolean; alreadyDone?: boolean }> {
   const {
     orderNo, method, eventId, paymentRef = null, paymentIntentRef = null,
-    totalCents = null, contact, locale = "zh", moneyReceived = false,
+    totalCents = null, feeCents = null, contact, locale = "zh", moneyReceived = false,
   } = args;
 
   if (!(await claimEvent(eventId, "payment.succeeded"))) return { ok: true, alreadyDone: true };
@@ -240,6 +242,7 @@ export async function markOrderPaid(args: {
       expires_at: null,          // 已付款，不再受锁定过期影响
     };
     if (totalCents != null) patch.total_cents = totalCents;
+    if (feeCents != null) patch.fee_cents = feeCents;
     if (contact?.name) patch.contact_name = contact.name;
     if (contact?.phone) patch.contact_phone = contact.phone;
     if (contact?.email) patch.contact_email = contact.email;

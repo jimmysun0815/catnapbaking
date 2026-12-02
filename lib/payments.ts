@@ -11,5 +11,5 @@ import { stripeConfigured } from "./stripe";
 export const mockPaymentsEnabled = !stripeConfigured;
 
 /** 模拟支付页可选的支付方式，和真实结账页保持一致 */
-export const MOCK_METHODS = ["card", "wechat_pay", "alipay"] as const;
+export const MOCK_METHODS = ["card", "alipay"] as const;
 export type MockMethod = (typeof MOCK_METHODS)[number];

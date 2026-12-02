@@ -24,7 +24,6 @@ export function MockPay({
 
   const METHODS = [
     { id: "card", zh: "信用卡", en: "Card" },
-    { id: "wechat_pay", zh: "微信支付", en: "WeChat Pay" },
     { id: "alipay", zh: "支付宝", en: "Alipay" },
   ];
 

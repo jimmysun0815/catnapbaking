@@ -20,7 +20,7 @@ export const INTEGRATION_ID = "catnap-checkout-ttypytwp";
 /**
  * 支付方式不在代码里写死。
  *
- * 原来传 payment_method_types: ["card","wechat_pay","alipay"]，有两个问题：
+ * 原来写死了 payment_method_types（信用卡、微信、支付宝），有两个问题：
  *   1. 后台没开通微信/支付宝时，创建 Session 直接报错，整个结账挂掉
  *   2. 写死就关掉了 Stripe 的动态支付方式，新支付方式要改代码才能用
  *

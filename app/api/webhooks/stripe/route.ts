@@ -12,6 +12,31 @@ import { markOrderPaid, releaseOrderHold, markOrderRefunded } from "@/lib/orders
  *
  * 状态流转全部委托给 lib/orders.ts，和模拟支付走同一套逻辑。
  */
+/**
+ * 顾客实际用的支付方式和 Stripe 收的手续费。
+ *
+ * session.payment_method_types 只是「这一单允许哪些方式」，取第一个会把
+ * 支付宝付的单记成信用卡。要从 PaymentIntent 上看实际用的那一个。
+ * 手续费在 Charge 的 balance_transaction 上；没取到也不影响标记付款。
+ */
+async function paymentDetails(s: Stripe, paymentIntentId: string | null) {
+  if (!paymentIntentId) return { method: null, feeCents: null };
+  try {
+    const pi = await s.paymentIntents.retrieve(paymentIntentId, {
+      expand: ["payment_method", "latest_charge.balance_transaction"],
+    });
+    const pm = pi.payment_method;
+    const method = pm && typeof pm === "object" ? pm.type : null;
+    const charge = pi.latest_charge;
+    const bt = charge && typeof charge === "object" ? charge.balance_transaction : null;
+    const feeCents = bt && typeof bt === "object" ? bt.fee : null;
+    return { method, feeCents };
+  } catch (e) {
+    console.error("[webhook] 读取付款详情失败，按默认值记录", paymentIntentId, e);
+    return { method: null, feeCents: null };
+  }
+}
+
 export async function POST(req: Request) {
   const s = stripe();
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -45,15 +70,17 @@ export async function POST(req: Request) {
         if (!orderNo) break;
         // 钱没到账就不能标成已付款。等 async_payment_succeeded 再处理
         if (session.payment_status === "unpaid") break;
+        // 退款事件只带 payment_intent，付款时不记下来，以后就对不上单
+        const pi = typeof session.payment_intent === "string" ? session.payment_intent : null;
+        const details = await paymentDetails(s, pi);
         await markOrderPaid({
           orderNo,
-          method: session.payment_method_types?.[0] ?? "card",
+          method: details.method ?? "card",
           eventId: event.id,                       // Stripe 会重推，靠它幂等
           paymentRef: session.id,
-          // 退款事件只带 payment_intent，付款时不记下来，以后就对不上单
-          paymentIntentRef: typeof session.payment_intent === "string"
-            ? session.payment_intent : null,
+          paymentIntentRef: pi,
           totalCents: session.amount_total ?? null,
+          feeCents: details.feeCents,
           contact: {
             name: session.customer_details?.name ?? undefined,
             phone: session.customer_details?.phone ?? undefined,
