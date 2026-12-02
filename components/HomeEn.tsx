@@ -155,7 +155,7 @@ export function HomeEn({
               Drop us a note if you are planning something bigger.
             </p>
             <div className="details-link-row">
-              <a href="mailto:hello@catnapbaking.ca">hello@catnapbaking.ca</a>
+              <a href="mailto:hello@catnapbaking.com">hello@catnapbaking.com</a>
               <a href="https://instagram.com/catnapbaking" target="_blank" rel="noreferrer">
                 <AtSign size={17} /> @catnapbaking
               </a>

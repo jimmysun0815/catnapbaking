@@ -8,25 +8,19 @@ import { SITE_URL } from "./site";
  *   2. 可联系到发件人的地址 —— 包含有效的实体邮寄地址
  *   3. 可用的退订方式，且退订链接自发送起至少 60 天内有效
  *
- * 实体地址不能省。填在 MARKETING_FROM_ADDRESS 环境变量里，
- * 没填时群发接口会直接拒绝发送，而不是发出一封不合规的邮件。
+ * 实体地址就写在下面，搬家了直接改那一行。
  */
 export const SENDER_NAME = "Cat Nap Baking Ltd.";
 
-/** 实体邮寄地址。必须是真实地址，用环境变量而不是写死，方便搬家后改 */
-export const SENDER_ADDRESS = process.env.MARKETING_FROM_ADDRESS ?? "";
+/** 实体邮寄地址，CASL 要求每封营销邮件都带 */
+export const SENDER_ADDRESS = "7771 Westminster Hwy, Richmond, BC V6X 1A4, Canada";
 
-export const marketingConfigured = Boolean(
-  process.env.RESEND_API_KEY && SENDER_ADDRESS.trim()
-);
+export const marketingConfigured = Boolean(process.env.RESEND_API_KEY);
 
 /** 缺什么就说缺什么，别让运营对着一个笼统的失败发呆 */
 export function marketingBlockers(): string[] {
   const out: string[] = [];
   if (!process.env.RESEND_API_KEY) out.push("RESEND_API_KEY 未配置，邮件发不出去");
-  if (!SENDER_ADDRESS.trim()) {
-    out.push("MARKETING_FROM_ADDRESS 未配置。CASL 要求商业邮件带实体邮寄地址，缺了不能群发");
-  }
   return out;
 }
 
@@ -75,7 +69,7 @@ export function campaignHtml(opts: {
     <hr style="border:0;border-top:1px solid rgba(51,36,30,.18);margin:32px 0 16px" />
     <div style="color:#826b5a;font-size:11.5px;line-height:1.8">
       <p style="margin:0 0 6px">${why}</p>
-      <p style="margin:0 0 6px">${escapeHtml(SENDER_NAME)}${SENDER_ADDRESS ? ` · ${escapeHtml(SENDER_ADDRESS)}` : ""}</p>
+      <p style="margin:0 0 6px">${escapeHtml(SENDER_NAME)} · ${escapeHtml(SENDER_ADDRESS)}</p>
       <p style="margin:0"><a href="${unsub}" style="color:#b65f3e">${unsubLabel}</a></p>
     </div>
   </div>

@@ -12,8 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsAdmin() {
   const admin = await requireAdmin();
-  const mail = emailConfig();
-  const [mode, wechat] = await Promise.all([getSiteMode(), getWeChatContact()]);
+  const [mode, wechat, mail] = await Promise.all([getSiteMode(), getWeChatContact(), emailConfig()]);
 
   const db = serviceClient();
   const { data: row } = db
@@ -60,10 +59,11 @@ export default async function SettingsAdmin() {
       <section style={{ marginTop: 52 }}>
         <h2 style={{ margin: 0 }}>邮件</h2>
         <p className="admin-sub">
-          订单确认和取货前一天的提醒都从这里的发件人发出。发件人的域名必须先在 Resend 里验证过，
-          否则所有邮件都会被拒。改完 Vercel 的环境变量后要重新部署，再点下面的按钮试一下。
+          订单确认、取货前一天的提醒、营销群发都用这里的发件人，改了立即生效，不用重新部署。
+          发件邮箱的域名必须先在 Resend 里验证过，否则所有邮件都会被拒。改完点「发一封测试邮件」试一下。
         </p>
-        <EmailTest configured={mail.configured} from={mail.from} defaultTo={admin?.email ?? ""} />
+        <EmailTest configured={mail.configured} senderName={mail.sender.name}
+          senderAddress={mail.sender.address} source={mail.sender.source} defaultTo={admin?.email ?? ""} />
       </section>
 
       <section style={{ marginTop: 52 }}>

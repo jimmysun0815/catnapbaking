@@ -3,7 +3,8 @@ import { z } from "zod";
 import { serviceClient } from "@/lib/supabase";
 import { isAdminRequest } from "@/lib/admin-guard";
 import { getSessionUser } from "@/lib/supabase/server";
-import { campaignHtml, marketingBlockers, SENDER_NAME } from "@/lib/marketing";
+import { campaignHtml, marketingBlockers } from "@/lib/marketing";
+import { getSender } from "@/lib/sender";
 
 /**
  * 邮件群发。
@@ -23,8 +24,6 @@ const Body = z.object({
   testTo: z.string().trim().email().optional(),
 });
 
-const FROM = process.env.EMAIL_FROM ?? `${SENDER_NAME} <orders@catnapbaking.ca>`;
-
 async function sendOne(to: string, subject: string, html: string) {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -32,7 +31,7 @@ async function sendOne(to: string, subject: string, html: string) {
       authorization: `Bearer ${process.env.RESEND_API_KEY}`,
       "content-type": "application/json",
     },
-    body: JSON.stringify({ from: FROM, to, subject, html }),
+    body: JSON.stringify({ from: (await getSender()).from, to, subject, html }),
   });
   if (!res.ok) throw new Error(`Resend ${res.status}: ${(await res.text()).slice(0, 200)}`);
 }

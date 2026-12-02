@@ -124,7 +124,7 @@ export function Footer({ locale, isTeaser }: { locale: Locale; isTeaser: boolean
       <span>{t.footer.company} · {t.footer.location}</span>
       <Link href={`/${locale}/faq`}>{t.nav.faq}</Link>
       {!isTeaser && <Link href={`/${locale}/account`}>{t.nav.account}</Link>}
-      <a href="mailto:hello@catnapbaking.ca">hello@catnapbaking.ca</a>
+      <a href="mailto:hello@catnapbaking.com">hello@catnapbaking.com</a>
       <span>{t.footer.nutritionNote}</span>
       <a href="#top" className="back-top">{zh ? "回到顶部 ↑" : "Back to top ↑"}</a>
     </footer>

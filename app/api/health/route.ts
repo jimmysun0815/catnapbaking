@@ -30,10 +30,9 @@ export async function GET() {
     deploy_commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
     resend_configured: Boolean(process.env.RESEND_API_KEY),
     // 只给域名：Resend 只能从验证过的域名发信，域名对不上所有邮件都会被拒
-    email_from_domain: emailConfig().fromDomain,
-    email_from_is_default: !process.env.EMAIL_FROM,
+    email_from_domain: (await emailConfig()).fromDomain,
+    email_from_source: (await emailConfig()).sender.source,
     cron_secret_set: Boolean(process.env.CRON_SECRET),
-    marketing_address_set: Boolean(process.env.MARKETING_FROM_ADDRESS),
     data_source: isConfigured ? "supabase" : "demo seed",
   };
 

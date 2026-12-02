@@ -1,6 +1,7 @@
 import { serviceClient } from "./supabase";
 import { formatCents } from "./money";
 import { SITE_URL } from "./site";
+import { getSender } from "./sender";
 import { fmtDay, fmtSlot } from "./time";
 import type { Locale } from "./types";
 import { ITEMS_WITH_FLAVOUR, itemLabel, shortOrderNo } from "./order-label";
@@ -11,12 +12,15 @@ import { ITEMS_WITH_FLAVOUR, itemLabel, shortOrderNo } from "./order-label";
  * 上线前必须在 Supabase 后台把 SMTP 换成 Resend，否则开单当天顾客登录不了。
  */
 const RESEND_KEY = process.env.RESEND_API_KEY;
-const FROM = process.env.EMAIL_FROM ?? "Cat Nap <orders@catnapbaking.ca>";
 
 /** 当前的发信配置。给后台和健康检查看，不含密钥 */
-export function emailConfig() {
-  const domain = /@([^>\s]+)>?\s*$/.exec(FROM)?.[1] ?? null;
-  return { configured: Boolean(RESEND_KEY), from: FROM, fromDomain: domain };
+export async function emailConfig() {
+  const sender = await getSender();
+  return {
+    configured: Boolean(RESEND_KEY),
+    sender,
+    fromDomain: sender.address.split("@")[1] ?? null,
+  };
 }
 
 /**
@@ -26,10 +30,11 @@ export function emailConfig() {
 export async function sendTestEmail(to: string): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!RESEND_KEY) return { ok: false, error: "RESEND_API_KEY 没有配置（或值为空），邮件只会打印到日志，不会真的发出。" };
   try {
+    const { from } = await getSender();
     await send(to, "测试邮件 · 不太甜研究所", shell(`
       <h1 style="font-size:20px;margin:4px 0 16px">邮件发送正常</h1>
       <p style="font-size:14px">这是一封从网站后台发出的测试邮件。收到它，说明订单确认和取货提醒也能正常发出。</p>
-      <p style="font-size:12px;color:#726F68">发件人：${esc(FROM)}</p>`));
+      <p style="font-size:12px;color:#726F68">发件人：${esc(from)}</p>`));
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
@@ -44,9 +49,9 @@ async function send(to: string, subject: string, html: string) {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${RESEND_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ from: FROM, to, subject, html }),
+    body: JSON.stringify({ from: (await getSender()).from, to, subject, html }),
   });
-  if (!res.ok) throw new Error(`resend ${res.status}: ${await res.text()}`);
+  if (!res.ok) throw new Error(`Resend ${res.status}：${(await res.text()).slice(0, 300)}`);
 }
 
 /** 顾客填的内容要转义后才能拼进 HTML，否则名字里带个 < 就能把邮件排版搞坏 */
