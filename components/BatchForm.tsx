@@ -33,7 +33,7 @@ export function BatchForm({ flavours, dbReady }: { flavours: Flavour[]; dbReady:
     pickup_note_zh: "取货时请出示订单号。冷藏可放 5 天，室温 2 天。",
     pickup_note_en: "Show your order number at pickup. Keeps 5 days refrigerated, 2 days at room temperature.",
     pickup_date: iso(fri),
-    slot_start_hour: 14, slot_count: 3, slot_minutes: 60, slot_max_orders: 12,
+    slot_start_hour: 18, slot_count: 3, slot_minutes: 60, slot_max_orders: 12,
     open_now: true,
   });
   // 这一周卖哪几个口味。口味先在上面的口味库里建好，这里勾选
@@ -147,7 +147,7 @@ export function BatchForm({ flavours, dbReady }: { flavours: Flavour[]; dbReady:
           </div>
         </div>
         <p className="admin-sub" style={{ marginTop: 10 }}>
-          例：起始 14、3 段、每段 60 分钟 → 14:00–15:00、15:00–16:00、16:00–17:00
+          例：起始 18、3 段、每段 60 分钟 → 18:00–19:00、19:00–20:00、20:00–21:00
         </p>
       </fieldset>
 

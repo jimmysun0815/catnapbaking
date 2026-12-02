@@ -81,9 +81,9 @@ export const BATCHES: Batch[] = [
     pickup_note_zh: "取货时请出示订单号。冷藏可放 5 天，室温 2 天。",
     pickup_note_en: "Show your order number at pickup. Keeps 5 days refrigerated, 2 days at room temperature.",
     slots: [
-      { id: "s-1", starts_at: at(2, 14), ends_at: at(2, 15), max_orders: 12, orders_taken: 12 },
-      { id: "s-2", starts_at: at(2, 15), ends_at: at(2, 16), max_orders: 12, orders_taken: 7 },
-      { id: "s-3", starts_at: at(2, 16), ends_at: at(2, 17), max_orders: 12, orders_taken: 3 },
+      { id: "s-1", starts_at: at(2, 18), ends_at: at(2, 19), max_orders: 12, orders_taken: 12 },
+      { id: "s-2", starts_at: at(2, 19), ends_at: at(2, 20), max_orders: 12, orders_taken: 7 },
+      { id: "s-3", starts_at: at(2, 20), ends_at: at(2, 21), max_orders: 12, orders_taken: 3 },
     ],
     flavour_ids: ["f-classic", "f-osmanthus"],
     prices: {},

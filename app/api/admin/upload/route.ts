@@ -29,7 +29,8 @@ export async function POST(req: Request) {
   if (!ext) return fail("只支持 JPG、PNG、WebP 图片", 400);
   if (file.size > MAX_BYTES) return fail("图片不能超过 5MB，请压缩后再传", 400);
 
-  const folder = form?.get("folder") === "flavours" ? "flavours" : "products";
+  const f = form?.get("folder");
+  const folder = f === "flavours" || f === "settings" ? f : "products";
   const path = `${folder}/${crypto.randomUUID()}.${ext}`;
 
   const { error } = await db.storage.from(BUCKET)

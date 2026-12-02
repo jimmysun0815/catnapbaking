@@ -875,6 +875,21 @@ img { max-width: 100%; }
 .order-group-meta { color: #826b5a; font-size: 12px; }
 .order-group-stats { color: #6c5042; font-size: 12.5px; margin-left: auto; }
 
+/* 付款成功页：加微信 */
+.wechat-card { border-top: 1px solid rgba(51,36,30,.16); margin: 8px auto 36px; max-width: 360px; padding-top: 28px; }
+.wechat-card h2 { font-family: "Noto Serif SC", serif; font-size: 20px; font-weight: 600; letter-spacing: -.02em; margin: 0; }
+.en-site .wechat-card { border-color: rgba(243,238,223,.16); }
+.en-site .wechat-card h2 { font-family: "Space Grotesk", sans-serif; }
+.wechat-card > p { color: #6c5042; font-size: 13px; line-height: 1.8; margin: 8px 0 0; }
+.en-site .wechat-card > p { color: #b8b6bf; }
+.wechat-qr { background: #fff; border: 1px solid rgba(51,36,30,.12); display: block; height: auto; margin: 18px auto 0; max-width: 220px; padding: 8px; width: 70%; }
+.wechat-card > p.wechat-hint { color: #8a6853; font-size: 12px; margin-top: 8px; }
+.wechat-id { align-items: baseline; display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
+.wechat-id span { color: #8a6853; font-size: 12px; }
+.wechat-id b { font-size: 16px; letter-spacing: .04em; user-select: all; }
+.wechat-open { background: #07c160; color: #fff; justify-content: center; margin-top: 16px; min-height: 48px; width: 100%; }
+.wechat-open:hover { background: #06ad56; }
+
 /* 订单页的取货开关 */
 .fulfil { display: grid; gap: 6px; min-width: 150px; }
 .fulfil-switch { align-items: center; background: none; border: 0; color: #6c5042; cursor: pointer; display: inline-flex; font: inherit; font-size: 12.5px; gap: 8px; padding: 2px 0; touch-action: manipulation; }

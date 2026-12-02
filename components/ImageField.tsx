@@ -11,7 +11,7 @@ export function ImageField({
 }: {
   value: string | null;
   onChange: (url: string | null) => void;
-  folder: "products" | "flavours";
+  folder: "products" | "flavours" | "settings";
   label?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);

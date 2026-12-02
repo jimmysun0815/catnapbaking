@@ -4,6 +4,8 @@ import { CatMarkLarge } from "@/components/BrandMark";
 import { ClearCart } from "@/components/ClearCart";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { getOrderByNo } from "@/lib/orders";
+import { getWeChatContact } from "@/lib/contact";
+import { WeChatCard } from "@/components/WeChatCard";
 import { getSessionUser } from "@/lib/supabase/server";
 import { formatCents } from "@/lib/money";
 import { fmtSlot } from "@/lib/time";
@@ -23,9 +25,10 @@ export default async function SuccessPage({
   const locale = raw as Locale;
   const zh = locale === "zh";
 
-  const [user, found] = await Promise.all([
+  const [user, found, wechat] = await Promise.all([
     getSessionUser(),
     orderNo ? getOrderByNo(orderNo) : null,
+    getWeChatContact(),
   ]);
   const nav = user ? { name: user.name, email: user.email, isAdmin: user.isAdmin } : null;
 
@@ -111,6 +114,9 @@ export default async function SuccessPage({
             )}
           </div>
         )}
+
+        {/* 付款没成的单不引导加微信，先让顾客回去重新下单 */}
+        {!lapsed && <WeChatCard wechatId={wechat.wechatId} qrUrl={wechat.wechatQrUrl} locale={locale} />}
 
         <Link href={lapsed ? `/${locale}/order` : `/${locale}/account`} className="order-button">
           {lapsed ? (zh ? "回到下单页" : "Back to ordering") : (zh ? "查看我的订单" : "View my orders")}

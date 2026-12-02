@@ -429,11 +429,8 @@ export function OrderForm({
                       className="slot-input" />
                     <span className="slot-day">{fmtDay(s.starts_at, locale)}</span>
                     <span className="slot-time">{fmtTimeRange(s.starts_at, s.ends_at, locale)}</span>
-                    <span className="slot-left">
-                      {full ? t.slotFull
-                        : zh ? `余 ${s.max_orders - s.orders_taken} 位`
-                        : `${s.max_orders - s.orders_taken} left`}
-                    </span>
+                    {/* 不显示还剩几个位置，只在约满时标出来 */}
+                    {full && <span className="slot-left">{t.slotFull}</span>}
                   </label>
                 );
               })}

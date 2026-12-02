@@ -3,12 +3,14 @@ import { getSiteMode, envSiteMode } from "@/lib/site-mode";
 import { serviceClient } from "@/lib/supabase";
 import { SiteModeToggle } from "@/components/SiteModeToggle";
 import { fmtDateTime } from "@/lib/time";
+import { getWeChatContact } from "@/lib/contact";
+import { WeChatSettings } from "@/components/WeChatSettings";
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsAdmin() {
   await requireAdmin();
-  const mode = await getSiteMode();
+  const [mode, wechat] = await Promise.all([getSiteMode(), getWeChatContact()]);
 
   const db = serviceClient();
   const { data: row } = db
@@ -23,7 +25,7 @@ export default async function SettingsAdmin() {
       <div className="admin-head">
         <div>
           <div className="section-index">settings</div>
-          <h1>站点模式</h1>
+          <h1>站点设置</h1>
           <p className="admin-sub">
             预热与正式运营共用同一套代码，切换即时生效，不需要重新部署。
           </p>
@@ -51,6 +53,14 @@ export default async function SettingsAdmin() {
         环境变量 <code>NEXT_PUBLIC_SITE_MODE</code> 现在只是兜底值，数据库读不到时才用它。
         它是构建期内联的，改了要重新部署，所以不能拿来当开关。
       </p>
+
+      <section style={{ marginTop: 52 }}>
+        <h2 style={{ margin: 0 }}>微信</h2>
+        <p className="admin-sub">
+          顾客付款成功后，成功页会显示「加我们的微信」：二维码、微信号，手机上还有「复制微信号，打开微信」按钮。
+        </p>
+        <WeChatSettings wechatId={wechat.wechatId} wechatQrUrl={wechat.wechatQrUrl} />
+      </section>
     </>
   );
 }
