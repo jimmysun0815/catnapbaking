@@ -21,20 +21,26 @@ import { markOrderPaid, releaseOrderHold, markOrderRefunded } from "@/lib/orders
  */
 async function paymentDetails(s: Stripe, paymentIntentId: string | null) {
   if (!paymentIntentId) return { method: null, feeCents: null };
-  try {
-    const pi = await s.paymentIntents.retrieve(paymentIntentId, {
-      expand: ["payment_method", "latest_charge.balance_transaction"],
-    });
-    const pm = pi.payment_method;
-    const method = pm && typeof pm === "object" ? pm.type : null;
-    const charge = pi.latest_charge;
-    const bt = charge && typeof charge === "object" ? charge.balance_transaction : null;
-    const feeCents = bt && typeof bt === "object" ? bt.fee : null;
-    return { method, feeCents };
-  } catch (e) {
-    console.error("[webhook] 读取付款详情失败，按默认值记录", paymentIntentId, e);
-    return { method: null, feeCents: null };
+  let method: string | null = null;
+  // 付款完成的那一刻，Stripe 往往还没生成手续费记录（balance_transaction），
+  // 要晚一两秒才有。实测线上第一单就因此记成了 0。读不到就隔一秒再读，最多三次；
+  // 还是没有就不写，月报会按费率估算
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const pi = await s.paymentIntents.retrieve(paymentIntentId, {
+        expand: ["payment_method", "latest_charge.balance_transaction"],
+      });
+      const pm = pi.payment_method;
+      method = pm && typeof pm === "object" ? pm.type : method;
+      const charge = pi.latest_charge;
+      const bt = charge && typeof charge === "object" ? charge.balance_transaction : null;
+      if (bt && typeof bt === "object") return { method, feeCents: bt.fee };
+    } catch (e) {
+      console.error("[webhook] 读取付款详情失败", paymentIntentId, e);
+    }
+    if (attempt < 2) await new Promise((r) => setTimeout(r, 1000));
   }
+  return { method, feeCents: null };
 }
 
 export async function POST(req: Request) {
