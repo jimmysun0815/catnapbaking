@@ -7,6 +7,7 @@ import { usingDemoData } from "@/lib/data";
 import type { Locale } from "@/lib/types";
 import { getIsTeaser } from "@/lib/site-mode";
 import { fmtSlot } from "@/lib/time";
+import { itemLabel } from "@/lib/order-label";
 
 export const dynamic = "force-dynamic";
 
@@ -31,8 +32,9 @@ export default async function PayPage({
     ? (order.order_items ?? []).map((i: {
         variant_name_zh: string; variant_name_en: string;
         quantity: number; unit_price_cents: number;
+        flavours?: { name_zh: string; name_en: string } | null;
       }) => ({
-        name: locale === "zh" ? i.variant_name_zh : i.variant_name_en,
+        name: itemLabel(i, locale),
         quantity: i.quantity,
         unit_price_cents: i.unit_price_cents,
       }))

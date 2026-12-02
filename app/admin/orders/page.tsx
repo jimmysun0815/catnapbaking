@@ -1,6 +1,7 @@
 import { getOrders } from "@/lib/data";
 import { formatCents } from "@/lib/money";
 import { requireAdmin } from "@/lib/admin-guard";
+import { itemLabel } from "@/lib/order-label";
 
 export const dynamic = "force-dynamic";
 
@@ -49,7 +50,7 @@ export default async function OrdersAdmin() {
                     <div style={{ color: "#826b5a", fontSize: 11 }}>{o.contact_phone}</div>
                   </td>
                   <td style={{ color: "#6c5042" }}>
-                    {o.items.map((i, n) => <div key={n}>{i.variant_name_zh} × {i.quantity}</div>)}
+                    {o.items.map((i, n) => <div key={n}>{itemLabel(i)} × {i.quantity}</div>)}
                     {o.gift_message && <div style={{ color: "#b65f3e", fontSize: 11, marginTop: 4 }}>礼品留言：{o.gift_message}</div>}
                   </td>
                   <td style={{ color: "#826b5a" }}>{CHANNEL[o.channel] ?? o.channel}</td>

@@ -27,11 +27,21 @@ type Props = {
 };
 
 /** 还差哪一步。按页面从上到下的顺序，只报最靠前的一项 */
-type Missing = "boxes" | "over" | "flavour" | "slot" | "contact" | null;
+type Missing = "boxes" | "over" | "slot" | "contact" | null;
 
 type Saved = {
-  qty: Record<string, number>; flavourFor: Record<string, string>; slotId: string;
+  qty: Record<string, number>; slotId: string;
   name: string; phone: string; email: string; gift: string; coupon: string;
+};
+
+/**
+ * 购物车里的一行 = 规格 + 口味。同一个规格可以按口味分别选数量
+ * （一盒巧克力、一盒桂花是两行）。不分口味的商品口味段留空。
+ */
+const lineKey = (variantId: string, flavourId = "") => `${variantId}|${flavourId}`;
+const parseKey = (key: string) => {
+  const i = key.indexOf("|");
+  return { variantId: key.slice(0, i), flavourId: key.slice(i + 1) };
 };
 
 /** 购物车草稿存在 sessionStorage 里的键。成功页按这个前缀清掉 */
@@ -45,11 +55,20 @@ export function OrderForm({
 }: Props) {
   const zh = locale === "zh";
   const router = useRouter();
-  // 规格 id 全站唯一，数量、口味都按规格 id 记，跨商品不会串
-  const variants = products.flatMap((p) => p.variants);
   const priceOf = (id: string, fallback: number) => pricing[id]?.price ?? fallback;
+
+  // 这一期卖哪些口味。批次没勾口味时退回到全部在售口味，免得分口味的商品没法下单
+  const inBatch = flavours.filter((f) => batch.flavour_ids.includes(f.id));
+  const batchFlavours = inBatch.length ? inBatch : flavours;
+  // 分不分口味按商品各自的设置：曲奇分，别的商品可以不分
+  const byFlavour = (p: Product) => p.flavour_mode !== "none" && batchFlavours.length > 0;
+  // 所有能买的行
+  const lines = products.flatMap((p) => p.variants.flatMap((v) =>
+    byFlavour(p)
+      ? batchFlavours.map((f) => ({ key: lineKey(v.id, f.id), variant: v, flavour: f as Flavour | null }))
+      : [{ key: lineKey(v.id), variant: v, flavour: null as Flavour | null }]
+  ));
   const [qty, setQty] = useState<Record<string, number>>({});
-  const [flavourFor, setFlavourFor] = useState<Record<string, string>>({});
   const [slotIdRaw, setSlotId] = useState("");
   // Stripe 缺席，联系方式改由我们自己收；接入后可改回由结账页收集
   const [name, setName] = useState(prefill?.name ?? "");
@@ -84,11 +103,11 @@ export function OrderForm({
       const raw = sessionStorage.getItem(cartKey);
       if (raw) {
         const s = JSON.parse(raw) as Partial<Saved>;
-        const ids = new Set(variants.map((v) => v.id));
-        const clean = (o?: Record<string, unknown>) =>
-          Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => ids.has(k)));
-        setQty(clean(s.qty) as Record<string, number>);
-        setFlavourFor(clean(s.flavourFor) as Record<string, string>);
+        // 只恢复现在还买得到的行：规格已下架、口味这期不卖的都丢掉
+        const ok = new Set(lines.map((l) => l.key));
+        setQty(Object.fromEntries(
+          Object.entries(s.qty ?? {}).filter(([k, n]) => ok.has(k) && Number.isInteger(n) && n > 0)
+        ));
         if (s.slotId) setSlotId(s.slotId);
         // 账户里已有的资料优先，草稿只补空白
         if (s.name) setName((v) => v || s.name!);
@@ -107,10 +126,10 @@ export function OrderForm({
   useEffect(() => {
     if (!restored) return;
     try {
-      const s: Saved = { qty, flavourFor, slotId: slotIdRaw, name, phone, email, gift, coupon };
+      const s: Saved = { qty, slotId: slotIdRaw, name, phone, email, gift, coupon };
       sessionStorage.setItem(cartKey, JSON.stringify(s));
     } catch { /* 同上 */ }
-  }, [restored, cartKey, qty, flavourFor, slotIdRaw, name, phone, email, gift, coupon]);
+  }, [restored, cartKey, qty, slotIdRaw, name, phone, email, gift, coupon]);
 
   // 从 Stripe 结账页按返回键回来时，浏览器会把整页连同「处理中…」的状态原样恢复，
   // 按钮就永远按不动了。页面从往返缓存里出来时把它解开
@@ -122,8 +141,8 @@ export function OrderForm({
 
   const remaining = Math.max(0, batch.capacity_boxes - batch.boxes_taken);
   const boxes = Object.values(qty).reduce((a, b) => a + b, 0);
-  const subtotal = variants.reduce(
-    (sum, v) => sum + (qty[v.id] ?? 0) * priceOf(v.id, v.price_cents), 0
+  const subtotal = lines.reduce(
+    (sum, l) => sum + (qty[l.key] ?? 0) * priceOf(l.variant.id, l.variant.price_cents), 0
   );
   const discount = couponState?.ok ? couponState.discount : 0;
   const total = Math.max(subtotal - discount, 0);
@@ -133,25 +152,12 @@ export function OrderForm({
   const slot = batch.slots.find((s) => s.id === slotIdRaw && s.orders_taken < s.max_orders);
   const slotId = slot?.id ?? "";
 
-  const batchFlavours = flavours.filter((f) => batch.flavour_ids.includes(f.id));
-  // 要不要选口味按商品各自的口味模式定：曲奇要选，别的商品可以不选
-  const needFlavour = (p: Product) => p.flavour_mode !== "none" && batchFlavours.length > 1;
-  const productOf = (variantId: string) =>
-    products.find((p) => p.variants.some((v) => v.id === variantId));
-  const flavourOf = (variantId: string) => {
-    const p = productOf(variantId);
-    return flavourFor[variantId] || (p && needFlavour(p) ? "" : batch.flavour_ids[0] ?? "");
-  };
-  const flavourMissing = variants.some((v) => (qty[v.id] ?? 0) > 0 && !flavourOf(v.id)
-    && !!productOf(v.id) && needFlavour(productOf(v.id)!));
-
   const nameValid = name.trim().length > 0;
   const contactOk = nameValid && phoneOk(phone) && emailOk(email);
 
   const missing: Missing =
     boxes === 0 ? "boxes"
     : overCapacity ? "over"
-    : flavourMissing ? "flavour"
     : !slotId ? "slot"
     : !contactOk ? "contact"
     : null;
@@ -163,9 +169,11 @@ export function OrderForm({
     setError(null);
   }
 
-  const cartItems = () => variants
-    .filter((v) => (qty[v.id] ?? 0) > 0)
-    .map((v) => ({ variantId: v.id, quantity: qty[v.id] }));
+  /** 购物车里数量大于 0 的行，结账和优惠码校验都用它 */
+  const cartItems = () => lines
+    .filter((l) => (qty[l.key] ?? 0) > 0)
+    .map((l) => ({ ...parseKey(l.key), quantity: qty[l.key] }))
+    .map((i) => ({ variantId: i.variantId, quantity: i.quantity, flavourId: i.flavourId || null }));
 
   async function applyCoupon() {
     const code = coupon.trim();
@@ -207,6 +215,8 @@ export function OrderForm({
         return zh
           ? "支付页面暂时打不开，名额没有被占用。请稍后再试一次。"
           : "We couldn't open the payment page. Nothing was reserved — please try again shortly.";
+      case "unknown flavour":
+        return zh ? "有口味这期不卖了，请刷新页面重新选择。" : "One of those flavours isn't available any more. Refresh and choose again.";
       case "invalid request":
         return zh ? "请检查姓名、手机和邮箱是否填写正确。" : "Please check your name, phone and email.";
       default:
@@ -225,9 +235,7 @@ export function OrderForm({
           locale, batchId: batch.id, slotId,
           contact: { name: name.trim(), phone: phone.trim(), email: email.trim(), giftMessage: gift.trim() || null },
           couponCode: couponState?.ok ? coupon.trim() : null,
-          items: variants
-            .filter((v) => (qty[v.id] ?? 0) > 0)
-            .map((v) => ({ variantId: v.id, quantity: qty[v.id], flavourId: flavourOf(v.id) || null })),
+          items: cartItems(),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -286,7 +294,6 @@ export function OrderForm({
   const ctaLabel = busy ? (zh ? "处理中…" : "Working…")
     : missing === "boxes" ? (zh ? "先选数量" : "Choose your boxes")
     : missing === "over" ? (zh ? "数量超出余量" : "Reduce quantity")
-    : missing === "flavour" ? (zh ? "选择口味" : "Choose a flavour")
     : missing === "slot" ? (zh ? "选择自取时段" : "Pick a pickup time")
     : missing === "contact" ? (zh ? "填写取货联系人" : "Add pickup contact")
     : signedIn ? t.checkout
@@ -333,12 +340,29 @@ export function OrderForm({
                 )}
                 {p.variants.map((v) => {
                   const info = pricing[v.id] ?? { price: v.price_cents, original: null, percentOff: 0 };
-                  const n = qty[v.id] ?? 0;
+                  const vName = zh ? v.name_zh : v.name_en;
+                  const stepper = (key: string, label: string) => {
+                    const n = qty[key] ?? 0;
+                    return (
+                      <div className="stepper">
+                        <button type="button" onClick={() => bump(key, -1)} disabled={n === 0}
+                          aria-label={zh ? `减少${label}` : `Fewer ${label}`}>
+                          <Minus size={15} />
+                        </button>
+                        <output aria-live="polite">{n}</output>
+                        {/* 加到余量就封顶，不让顾客先加超再被提示减回去 */}
+                        <button type="button" onClick={() => bump(key, 1)} disabled={boxes >= remaining}
+                          aria-label={zh ? `增加${label}` : `More ${label}`}>
+                          <Plus size={15} />
+                        </button>
+                      </div>
+                    );
+                  };
                   return (
                     <div key={v.id} className="variant-row">
                       <div className="variant-head">
                         <div>
-                          <div className="variant-name">{zh ? v.name_zh : v.name_en}</div>
+                          <div className="variant-name">{vName}</div>
                           <div className="variant-sub">
                             {zh ? `每盒 ${v.cookie_count} 块` : `${v.cookie_count} cookies`}
                           </div>
@@ -353,34 +377,29 @@ export function OrderForm({
                         <div className="variant-controls">
                           <span className={`variant-price ${info.original != null ? "is-sale" : ""}`}>
                             {formatCents(info.price, locale)}
+                            {byFlavour(p) && <small>{zh ? " / 盒" : " / box"}</small>}
                           </span>
-                          <div className="stepper">
-                            <button type="button" onClick={() => bump(v.id, -1)} disabled={n === 0}
-                              aria-label={zh ? `减少${v.name_zh}` : `Fewer ${v.name_en}`}>
-                              <Minus size={15} />
-                            </button>
-                            <output aria-live="polite">{n}</output>
-                            {/* 加到余量就封顶，不让顾客先加超再被提示减回去 */}
-                            <button type="button" onClick={() => bump(v.id, 1)} disabled={boxes >= remaining}
-                              aria-label={zh ? `增加${v.name_zh}` : `More ${v.name_en}`}>
-                              <Plus size={15} />
-                            </button>
-                          </div>
+                          {!byFlavour(p) && stepper(lineKey(v.id), vName)}
                         </div>
                       </div>
 
-                      {/* 口味选择只在后台把这个商品的模式设成 single / mix 时出现 */}
-                      {needFlavour(p) && n > 0 && (
-                        <div className="flavour-picker">
-                          <label htmlFor={`fl-${v.id}`}>{zh ? "口味" : "Flavour"}</label>
-                          <select id={`fl-${v.id}`} className="field"
-                            value={flavourFor[v.id] ?? ""}
-                            onChange={(e) => setFlavourFor((f) => ({ ...f, [v.id]: e.target.value }))}>
-                            <option value="">{zh ? "请选择" : "Select…"}</option>
-                            {batchFlavours.map((f) => (
-                              <option key={f.id} value={f.id}>{zh ? f.name_zh : f.name_en}</option>
-                            ))}
-                          </select>
+                      {/* 分口味的商品：每个口味一行，各自选几盒。
+                          想要一盒巧克力一盒桂花，就两行各加一 */}
+                      {byFlavour(p) && (
+                        <div className="flavour-rows">
+                          {batchFlavours.map((f) => {
+                            const fName = zh ? f.name_zh : f.name_en;
+                            return (
+                              <div key={f.id} className="flavour-row">
+                                {f.image_url && (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img src={f.image_url} alt="" className="flavour-dot" loading="lazy" />
+                                )}
+                                <span className="flavour-row-name">{fName}</span>
+                                {stepper(lineKey(v.id, f.id), `${vName} ${fName}`)}
+                              </div>
+                            );
+                          })}
                         </div>
                       )}
                     </div>

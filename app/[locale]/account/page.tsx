@@ -7,6 +7,7 @@ import { PageShell } from "@/components/PageShell";
 import type { Locale } from "@/lib/types";
 import { getIsTeaser } from "@/lib/site-mode";
 import { fmtDateTime } from "@/lib/time";
+import { itemLabel } from "@/lib/order-label";
 
 // 顾客自己的订单，必须实时读取
 export const dynamic = "force-dynamic";
@@ -63,7 +64,7 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
                 </div>
                 <div className="history-items">
                   {o.items.map((i, n) => (
-                    <div key={n}>{(zh ? i.variant_name_zh : i.variant_name_en)} × {i.quantity}</div>
+                    <div key={n}>{itemLabel(i, locale)} × {i.quantity}</div>
                   ))}
                 </div>
                 <div className="history-date">

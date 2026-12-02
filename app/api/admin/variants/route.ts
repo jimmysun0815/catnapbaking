@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { adminRequest, explainDbError, fail, shortId, slugify } from "@/lib/admin-api";
+import { adminDelete, adminRequest, explainDbError, fail, shortId, slugify } from "@/lib/admin-api";
 import { getSessionUser } from "@/lib/supabase/server";
 import { shopWallToDate } from "@/lib/time";
 
@@ -10,7 +10,7 @@ import { shopWallToDate } from "@/lib/time";
  * 价格只改 variants 上的字段，不碰历史订单——订单存的是下单时的价格快照，
  * 所以改价、做促销都不会污染历史报表。常规价和促销价的每次变动各写一条审计。
  *
- * 规格没有删除接口，只能下架：历史订单按 id 引用它，删了订单明细和报表会断。
+ * 规格可以删除；已经被订单引用的删不掉，接口会提示改为下架。
  */
 const Sale = z.object({
   price_cents: z.number().int().min(0).max(1_000_000),
@@ -161,4 +161,8 @@ export async function PATCH(req: Request) {
   }
 
   return NextResponse.json({ ok: true, audited: audits.length > 0 });
+}
+
+export async function DELETE(req: Request) {
+  return adminDelete(req, "variants", "规格");
 }

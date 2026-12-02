@@ -856,7 +856,17 @@ img { max-width: 100%; }
 .variant-price.is-sale { color: #b65f3e; }
 .en-site .variant-price.is-sale { color: #f2c879; }
 
+/* 分口味的规格：每个口味一行，各自一个加减号 */
+.variant-price small { color: #8a6853; font-family: "DM Sans", sans-serif; font-size: 11px; font-weight: 400; letter-spacing: .04em; }
+.en-site .variant-price small { color: #b8b6bf; }
+.flavour-rows { display: grid; gap: 4px; margin-top: 14px; }
+.flavour-row { align-items: center; background: rgba(138,104,83,.08); display: flex; gap: 12px; padding: 8px 10px 8px 14px; }
+.en-site .flavour-row { background: rgba(243,238,223,.06); }
+.flavour-row-name { flex: 1; font-size: 15px; min-width: 0; }
+.flavour-dot { border-radius: 50%; flex: none; height: 34px; object-fit: cover; width: 34px; }
+
 /* ---------------------------------------------------------- 后台：商品编辑 */
+.link-danger { color: #a8433a; margin-left: auto; }
 .editor-panel { background: #ece1ce; flex-basis: 100%; margin-top: 4px; }
 .variant-form textarea.field { font: inherit; font-size: 14px; line-height: 1.7; resize: vertical; }
 .image-field-label { color: #8a6853; display: block; font-size: 10px; letter-spacing: .12em; margin-bottom: 8px; text-transform: uppercase; }

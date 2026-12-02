@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { adminRequest, explainDbError, fail, shortId, slugify } from "@/lib/admin-api";
+import { adminDelete, adminRequest, explainDbError, fail, shortId, slugify } from "@/lib/admin-api";
 
 /**
  * 口味库的新增与修改。
  * 每期卖哪几个口味不在这里定，在建批次时勾选；这里只维护口味本身。
- * 没有删除：历史订单明细引用口味，只提供下架。
+ * 可以删除；已经被订单引用的删不掉，接口会提示改为下架。
  */
 const Fields = {
   name_zh: z.string().trim().min(1).max(60),
@@ -61,4 +61,8 @@ export async function PATCH(req: Request) {
   if (error) return fail(explainDbError(error.message));
   if (!data?.length) return fail("口味不存在", 404);
   return NextResponse.json({ ok: true });
+}
+
+export async function DELETE(req: Request) {
+  return adminDelete(req, "flavours", "口味");
 }

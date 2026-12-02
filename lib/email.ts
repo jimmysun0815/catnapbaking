@@ -3,6 +3,7 @@ import { formatCents } from "./money";
 import { SITE_URL } from "./site";
 import { fmtSlot } from "./time";
 import type { Locale } from "./types";
+import { ITEMS_WITH_FLAVOUR, itemLabel } from "./order-label";
 
 /**
  * 邮件走 Resend。
@@ -36,6 +37,7 @@ type OrderRow = {
   subtotal_cents: number; total_cents: number;
   order_items?: Array<{
     quantity: number; unit_price_cents: number; variant_name_zh: string; variant_name_en: string;
+    flavours?: { name_zh: string; name_en: string } | null;
   }>;
   batches?: { pickup_address?: string | null; pickup_note_zh?: string | null; pickup_note_en?: string | null } | null;
   pickup_slots?: { starts_at: string; ends_at: string } | null;
@@ -79,7 +81,7 @@ async function loadOrder(orderId: string): Promise<OrderRow | null> {
   const db = serviceClient();
   if (!db) return null;
   const { data } = await db
-    .from("orders").select("*, order_items(*), batches(*), pickup_slots(*)")
+    .from("orders").select(`*, ${ITEMS_WITH_FLAVOUR}, batches(*), pickup_slots(*)`)
     .eq("id", orderId).single();
   return (data as OrderRow) ?? null;
 }
@@ -92,7 +94,7 @@ export async function sendReceipt(orderId: string, locale: Locale = "zh") {
   const zh = locale === "zh";
   const rows = (order.order_items ?? []).map((i) =>
     `<tr>
-       <td style="padding:6px 0">${esc(zh ? i.variant_name_zh : i.variant_name_en)} × ${i.quantity}</td>
+       <td style="padding:6px 0">${esc(itemLabel(i, locale))} × ${i.quantity}</td>
        <td style="padding:6px 0;text-align:right">${formatCents(i.unit_price_cents * i.quantity, locale)}</td>
      </tr>`
   ).join("");

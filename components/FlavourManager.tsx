@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ImageField } from "./ImageField";
 import type { Flavour } from "@/lib/types";
+import { DeleteButton } from "./DeleteButton";
 
 const COLS = 5;
 
@@ -86,6 +87,7 @@ function FlavourForm({
           {busy ? "保存中…" : flavour ? "保存" : "新增口味"}
         </button>
         <button type="button" className="link-btn" onClick={onCancel} disabled={busy}>取消</button>
+        {flavour && <DeleteButton endpoint="/api/admin/flavours" id={flavour.id} onDone={onDone} label="删除口味" />}
       </div>
       {msg && <p className="variant-msg">{msg}</p>}
     </div>

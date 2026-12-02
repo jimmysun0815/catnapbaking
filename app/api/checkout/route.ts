@@ -3,7 +3,7 @@ import { getIsTeaser } from "@/lib/site-mode";
 import { normalizeSiteUrl } from "@/lib/site";
 import { z } from "zod";
 import { stripe, stripeConfigured, INTEGRATION_ID } from "@/lib/stripe";
-import { getCurrentBatch, getProducts, effectivePrice } from "@/lib/data";
+import { getCurrentBatch, getProducts, getFlavours, effectivePrice } from "@/lib/data";
 import {
   createPendingOrder, validateOrder, releaseOrderHold, cancelOpenOrdersFor,
   OrderRejected, HOLD_MINUTES,
@@ -58,13 +58,17 @@ export async function POST(req: Request) {
       .catch((e) => console.error("[checkout] 撤销旧单失败", e));
   }
 
-  const [batch, products] = await Promise.all([getCurrentBatch(), getProducts()]);
-  const variants = products.flatMap((p) => p.variants);
+  const [batch, products, flavours] = await Promise.all([
+    getCurrentBatch(), getProducts(), getFlavours(),
+  ]);
 
+  // 一行 = 规格 + 口味。同一个规格可以带不同口味出现多行
   const lines = items.map((it) => {
-    const variant = variants.find((v) => v.id === it.variantId);
-    if (!variant) return null;
-    return { variant, quantity: it.quantity, flavourId: it.flavourId ?? null };
+    const product = products.find((p) => p.variants.some((v) => v.id === it.variantId));
+    const variant = product?.variants.find((v) => v.id === it.variantId);
+    if (!product || !variant) return null;
+    const flavour = it.flavourId ? flavours.find((f) => f.id === it.flavourId) ?? null : null;
+    return { product, variant, quantity: it.quantity, flavourId: it.flavourId ?? null, flavour };
   });
   if (lines.some((l) => l === null)) {
     return NextResponse.json({ error: "unknown variant" }, { status: 400 });
@@ -80,9 +84,18 @@ export async function POST(req: Request) {
     );
   }
 
-  // 口味只能选本期开放的。浏览器传来的 id 不能直接信
-  if (valid.some((l) => l.flavourId && !batch!.flavour_ids.includes(l.flavourId))) {
-    return NextResponse.json({ error: "unknown flavour" }, { status: 400 });
+  // 口味只能选本期开放的，浏览器传来的 id 不能直接信。
+  // 批次没勾口味时和下单页一样，退回到全部在售口味
+  const inBatch = flavours.filter((f) => batch!.flavour_ids.includes(f.id));
+  const allowed = new Set((inBatch.length ? inBatch : flavours).map((f) => f.id));
+  for (const l of valid) {
+    const byFlavour = l.product.flavour_mode !== "none" && allowed.size > 0;
+    // 分口味的商品每一行都必须带口味，否则烘焙清单上不知道该烤哪种
+    if (byFlavour ? !(l.flavourId && allowed.has(l.flavourId)) : false) {
+      return NextResponse.json({ error: "unknown flavour" }, { status: 400 });
+    }
+    // 不分口味的商品不记口味，传了也丢掉
+    if (!byFlavour) { l.flavourId = null; l.flavour = null; }
   }
 
   let created: Awaited<ReturnType<typeof createPendingOrder>>;
@@ -158,7 +171,9 @@ export async function POST(req: Request) {
           currency: "cad",
           unit_amount: effectivePrice(batch!, l.variant),
           product_data: {
-            name: locale === "zh" ? l.variant.name_zh : l.variant.name_en,
+            // 结账页上要看得出每一行是什么口味
+            name: (locale === "zh" ? l.variant.name_zh : l.variant.name_en)
+              + (l.flavour ? ` · ${locale === "zh" ? l.flavour.name_zh : l.flavour.name_en}` : ""),
             description: locale === "zh"
               ? `每盒 ${l.variant.cookie_count} 块`
               : `${l.variant.cookie_count} cookies`,

@@ -1,6 +1,7 @@
 import { serviceClient, isConfigured } from "./supabase";
 import { BATCHES, FLAVOURS, ORDERS, PRODUCTS } from "./seed";
 import type { Batch, Flavour, Order, Product, Variant } from "./types";
+import { ITEMS_WITH_FLAVOUR } from "./order-label";
 
 /**
  * 数据访问层。配了 Supabase 就走数据库，否则走演示数据。
@@ -101,7 +102,7 @@ export async function getOrders(batchId?: string): Promise<Order[]> {
   const db = serviceClient();
   if (!db) return batchId ? ORDERS.filter((o) => o.batch_id === batchId) : ORDERS;
 
-  let q = db.from("orders").select("*, order_items(*)").order("created_at", { ascending: false });
+  let q = db.from("orders").select(`*, ${ITEMS_WITH_FLAVOUR}`).order("created_at", { ascending: false });
   if (batchId) q = q.eq("batch_id", batchId);
   const { data } = await q;
   return (data ?? []).map((o) => ({ ...o, items: o.order_items ?? [] })) as Order[];
@@ -114,7 +115,7 @@ export async function getOrdersForUser(profileId: string | null): Promise<Order[
   if (!profileId) return [];
 
   const { data } = await db.from("orders")
-    .select("*, order_items(*)")
+    .select(`*, ${ITEMS_WITH_FLAVOUR}`)
     .eq("profile_id", profileId)
     .order("created_at", { ascending: false });
   return (data ?? []).map((o) => ({ ...o, items: o.order_items ?? [] })) as Order[];

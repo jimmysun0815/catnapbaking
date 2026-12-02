@@ -7,6 +7,7 @@ import { getOrderByNo } from "@/lib/orders";
 import { getSessionUser } from "@/lib/supabase/server";
 import { formatCents } from "@/lib/money";
 import { fmtSlot } from "@/lib/time";
+import { itemLabel } from "@/lib/order-label";
 import type { Locale } from "@/lib/types";
 
 // 订单状态要实时读：从 Stripe 跳回来时 webhook 可能还没到
@@ -38,6 +39,7 @@ export default async function SuccessPage({
 
   const items = ((order?.order_items ?? []) as Array<{
     variant_name_zh: string; variant_name_en: string; quantity: number; unit_price_cents: number;
+    flavours?: { name_zh: string; name_en: string } | null;
   }>);
   const slot = order?.pickup_slots as { starts_at: string; ends_at: string } | null | undefined;
   const off = order ? Math.max(0, order.subtotal_cents - order.total_cents) : 0;
@@ -79,7 +81,7 @@ export default async function SuccessPage({
           <div className="pay-summary success-summary">
             {items.map((i, n) => (
               <div className="pay-row" key={n}>
-                <span>{zh ? i.variant_name_zh : i.variant_name_en} × {i.quantity}</span>
+                <span>{itemLabel(i, locale)} × {i.quantity}</span>
                 <b>{formatCents(i.unit_price_cents * i.quantity, locale)}</b>
               </div>
             ))}

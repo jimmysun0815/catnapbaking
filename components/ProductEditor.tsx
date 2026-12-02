@@ -4,11 +4,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ImageField } from "./ImageField";
 import type { FlavourMode, Product } from "@/lib/types";
+import { DeleteButton } from "./DeleteButton";
 
+// 库里还留着 mix 这个值，但前台的做法是一样的（每盒一种口味，各选各的数量），界面上不再区分
 const MODES: [FlavourMode, string][] = [
-  ["none", "不选口味（单一产品）"],
-  ["single", "每盒选一种口味"],
-  ["mix", "可混装"],
+  ["single", "分口味：顾客按口味分别选几盒"],
+  ["none", "不分口味：只选数量"],
 ];
 
 /**
@@ -26,7 +27,9 @@ export function ProductEditor({ product }: { product?: Product }) {
   const [descZh, setDescZh] = useState(product?.desc_zh ?? "");
   const [descEn, setDescEn] = useState(product?.desc_en ?? "");
   const [image, setImage] = useState<string | null>(product?.image_url ?? null);
-  const [mode, setMode] = useState<FlavourMode>(product?.flavour_mode ?? "none");
+  const [mode, setMode] = useState<FlavourMode>(
+    product ? (product.flavour_mode === "none" ? "none" : "single") : "single"
+  );
   const [active, setActive] = useState(product?.active ?? true);
   const [sort, setSort] = useState(product?.sort_order != null ? String(product.sort_order) : "");
 
@@ -76,7 +79,7 @@ export function ProductEditor({ product }: { product?: Product }) {
           onChange={(e) => setNameEn(e.target.value)} />
       </label>
       <label>
-        <span>口味模式</span>
+        <span>口味</span>
         <select className="field" value={mode} onChange={(e) => setMode(e.target.value as FlavourMode)}>
           {MODES.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
         </select>
@@ -109,6 +112,10 @@ export function ProductEditor({ product }: { product?: Product }) {
           {busy ? "保存中…" : product ? "保存" : "新增商品"}
         </button>
         <button type="button" className="link-btn" onClick={() => setOpen(false)} disabled={busy}>取消</button>
+        {product && (
+          <DeleteButton endpoint="/api/admin/products" id={product.id} label="删除商品（连同它的规格）"
+            onDone={() => { setOpen(false); router.refresh(); }} />
+        )}
         {!product && <span className="variant-hint">建好之后再在它下面加规格和价格，没有规格的商品前台不显示。</span>}
       </div>
       {msg && <p className="variant-msg">{msg}</p>}

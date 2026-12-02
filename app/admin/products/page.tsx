@@ -7,9 +7,9 @@ import { FlavourManager } from "@/components/FlavourManager";
 export const dynamic = "force-dynamic";
 
 const MODE: Record<string, string> = {
-  none: "不选口味",
-  single: "每盒选一种口味",
-  mix: "可混装",
+  none: "不分口味",
+  single: "分口味，顾客按口味选",
+  mix: "分口味，顾客按口味选",
 };
 
 /**
@@ -103,8 +103,8 @@ export default async function ProductsAdmin() {
 
       <p className="admin-foot-note">
         促销价在起止时间内自动生效、到点自动恢复原价，时间按温哥华时间。优惠码作用在促销价之上（先打折，再用码）。
-        商品、规格、口味都只能下架不能删除：历史订单引用着它们，删了订单明细和报表会对不上。
-        SKU 自动生成且不可改，原因相同。
+        商品、规格、口味都可以删除；已经有订单用到的删不掉，会提示改为下架。
+        分口味的商品，每期卖哪几个口味在「批次」里勾选，没勾时默认卖口味库里全部上架的口味。
       </p>
     </>
   );

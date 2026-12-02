@@ -38,6 +38,30 @@ export async function adminRequest<T extends z.ZodTypeAny>(
 export const fail = (message: string, status = 500) =>
   NextResponse.json({ error: message }, { status });
 
+/**
+ * 后台删除的公共实现：验管理员 → 删 → 被订单引用时给一句人话。
+ *
+ * 开业前没有真实订单，可以直接删。一旦有订单引用了它，数据库的外键会拦住，
+ * 这时退回到「下架」：删掉的话那些订单的明细就对不上了。
+ */
+export async function adminDelete(req: Request, table: string, what: string): Promise<NextResponse> {
+  if (!(await isAdminRequest())) return fail("forbidden", 403);
+  const db = serviceClient();
+  if (!db) return fail("数据库未连接。填好 .env.local 里的 Supabase 变量后重试。", 503);
+
+  const id = new URL(req.url).searchParams.get("id") ?? "";
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return fail("缺少 id", 400);
+
+  const { data, error } = await db.from(table).delete().eq("id", id).select("id");
+  if (error) {
+    return error.code === "23503"
+      ? fail(`已经有订单用到这个${what}，不能删除。可以改为下架，或者先清空测试订单再删。`, 409)
+      : fail(error.message);
+  }
+  if (!data?.length) return fail(`${what}不存在`, 404);
+  return NextResponse.json({ ok: true });
+}
+
 /** 英文名 → 可以放进 slug / SKU 的片段 */
 export function slugify(text: string, max = 40): string {
   return text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-")

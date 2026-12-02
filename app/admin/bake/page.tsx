@@ -1,6 +1,7 @@
 import { getCurrentBatch, getOrders } from "@/lib/data";
 import { requireAdmin } from "@/lib/admin-guard";
 import { fmtTime } from "@/lib/time";
+import { itemLabel } from "@/lib/order-label";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,25 @@ export default async function BakeSheet() {
       byVariant.set(i.variant_id, cur);
     }
   }
+  // 按口味汇总：和面是按口味分开和的，这张表才是真正照着烤的
+  const byFlavour = new Map<string, { name: string; boxes: number; cookies: number }>();
+  // 按「规格 + 口味」汇总：装盒时照着这张表分
+  const byLine = new Map<string, { name: string; boxes: number }>();
+  for (const o of orders) {
+    for (const i of o.items) {
+      const fKey = i.flavour_id ?? "-";
+      const f = byFlavour.get(fKey) ?? { name: i.flavours?.name_zh ?? "不分口味", boxes: 0, cookies: 0 };
+      f.boxes += i.quantity;
+      f.cookies += i.quantity * i.cookie_count;
+      byFlavour.set(fKey, f);
+
+      const lKey = `${i.variant_id}|${fKey}`;
+      const l = byLine.get(lKey) ?? { name: itemLabel(i), boxes: 0 };
+      l.boxes += i.quantity;
+      byLine.set(lKey, l);
+    }
+  }
+
   const totalCookies = [...byVariant.values()].reduce((s, v) => s + v.cookies, 0);
   const totalBoxes = [...byVariant.values()].reduce((s, v) => s + v.boxes, 0);
   // 简报里成本按 10% 损耗计，烘焙也多做一点
@@ -60,6 +80,42 @@ export default async function BakeSheet() {
           <div className="stat-note">盒</div>
         </div>
       </div>
+
+      <section style={{ marginTop: 46 }}>
+        <h2>按口味（和面照这张）</h2>
+        <table className="admin-table" style={{ marginTop: 16 }}>
+          <thead>
+            <tr><th>口味</th><th className="num">盒数</th><th className="num">曲奇块数</th><th className="num">含 10% 损耗</th></tr>
+          </thead>
+          <tbody>
+            {[...byFlavour.entries()].map(([k, v]) => (
+              <tr key={k}>
+                <td>{v.name}</td>
+                <td className="num">{v.boxes}</td>
+                <td className="num">{v.cookies}</td>
+                <td className="num">{Math.ceil(v.cookies * 1.1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section style={{ marginTop: 46 }}>
+        <h2>按规格和口味（装盒照这张）</h2>
+        <table className="admin-table" style={{ marginTop: 16 }}>
+          <thead>
+            <tr><th>规格 · 口味</th><th className="num">盒数</th></tr>
+          </thead>
+          <tbody>
+            {[...byLine.entries()].map(([k, v]) => (
+              <tr key={k}>
+                <td>{v.name}</td>
+                <td className="num">{v.boxes}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
 
       <section style={{ marginTop: 46 }}>
         <h2>按规格</h2>

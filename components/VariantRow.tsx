@@ -6,6 +6,7 @@ import { formatCents } from "@/lib/money";
 import { saleStatus } from "@/lib/pricing";
 import { fmtDateTime, toShopWall } from "@/lib/time";
 import type { Variant } from "@/lib/types";
+import { DeleteButton } from "./DeleteButton";
 
 /** 表格列数。编辑表单要横跨整行 */
 const COLS = 7;
@@ -175,6 +176,7 @@ function VariantForm({
           {busy ? "保存中…" : variant ? "保存" : "新增规格"}
         </button>
         <button type="button" className="link-btn" onClick={onCancel} disabled={busy}>取消</button>
+        {variant && <DeleteButton endpoint="/api/admin/variants" id={variant.id} onDone={onDone} label="删除规格" />}
         {variant && variant.price_cents !== regularCents && (
           <span className="variant-hint">改价后只影响新订单，已下单的保留原价</span>
         )}

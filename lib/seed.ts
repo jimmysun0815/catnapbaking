@@ -40,8 +40,8 @@ export const PRODUCTS: Product[] = [
     name_en: "Handmade Cookies",
     desc_zh: "新鲜现烤，小批量制作。",
     desc_en: "Baked fresh once a week, in small batches.",
-    // 初期单一产品，后台可改成 single 或 mix
-    flavour_mode: "none",
+    // 分口味：顾客在每个规格下按口味分别选几盒
+    flavour_mode: "single",
     max_flavours_per_box: null,
     variants: [
       {

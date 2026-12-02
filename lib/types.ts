@@ -92,6 +92,8 @@ export type OrderItem = {
   variant_name_zh: string;
   variant_name_en: string;
   cookie_count: number;
+  /** 关联查出来的口味名。不分口味的商品为 null */
+  flavours?: { name_zh: string; name_en: string } | null;
 };
 
 export type Order = {

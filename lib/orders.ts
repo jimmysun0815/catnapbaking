@@ -4,6 +4,7 @@ import { sendReceipt } from "./email";
 import { stripe } from "./stripe";
 import type { Batch, Locale, Variant } from "./types";
 import { readAttribution } from "./attribution-server";
+import { ITEMS_WITH_FLAVOUR } from "./order-label";
 
 /**
  * 订单状态机。模拟支付和以后的 Stripe webhook 都调这里，
@@ -341,7 +342,7 @@ export async function getOrderByNo(orderNo: string) {
   const db = serviceClient();
   if (!db) return null;
   const { data } = await db.from("orders")
-    .select("*, order_items(*), batches(*), pickup_slots(*)")
+    .select(`*, ${ITEMS_WITH_FLAVOUR}, batches(*), pickup_slots(*)`)
     .eq("order_no", orderNo).maybeSingle();
   return data;
 }
