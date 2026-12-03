@@ -1,8 +1,8 @@
 /**
- * 中英文不是互译，是两套不同的叙事：
- *   中文 → 减糖 70%、秘方、原料品质，研究所气质
- *   英文 → Canadian-owned、Richmond 本地烘焙、加拿大原料，手工气质
- * 文案按 CFIA 规则写：比较型营养声明必须同屏说明参照物和每份差多少。
+ * 英文是中文的直译，两边版式、叙事一致（2026-12-03 起；之前是两套不同的叙事）。
+ * 改中文文案时请同步改英文。
+ * CFIA：比较型营养声明（减糖 70%）按规则应同屏说明参照物和每份差多少，
+ * 目前中英文都没有展示，见 components/Home.tsx 顶部说明。
  */
 
 /** 自取点。地址与地图链接成对出现，改一个必须改另一个 */
@@ -20,13 +20,13 @@ export const zh = {
   langSwitch: "English",
 
   hero: {
-    eyebrow: "秘方配方 · 小批量手工",
+    eyebrow: "独家配方 · 小批量手工",
     headline: "甜一点的日子",
     headlineAccent: "不必太甜。",
     // CFIA 比较型营养声明用的说明文案。2026-09-18 起首页不再渲染（站主决定），
-    // 字符串保留以便随时恢复。见 HomeZh.tsx 顶部说明。
+    // 字符串保留以便随时恢复。见 components/Home.tsx 顶部说明。
     claimFootnote: "相比我们的经典配方，每块含糖 4.2 g（经典配方 14 g）",
-    lead: "把糖收低，把巧克力、茶香和黄油的香气留出来。",
+    lead: "把糖收低，让巧克力、茶香和黄油的香气溢出来。",
     leadSecond: "一盒手工曲奇，送给值得慢慢吃的人。",
     cta: "查看本期开单",
     ctaClosed: "查看下期预告",
@@ -37,7 +37,7 @@ export const zh = {
     heading: "我们不想做",
     headingAccent: "吃完只剩下甜",
     headingTail: "的曲奇",
-    body: "秘方配方减少 70% 糖用量，让可可的深度、抹茶的回甘和坚果的香气自己说话。甜度收低，也让每一口更轻盈。",
+    body: "独家配方减少 70% 糖用量，让可可的深度、抹茶的回甘和坚果的香气自己说话。甜度收低，也让每一口更轻盈。",
   },
 
   pillars: {
@@ -102,22 +102,21 @@ export const en = {
   langSwitch: "中文",
 
   hero: {
-    eyebrow: "Canadian-owned · Richmond, BC",
-    headline: "Baked here,\nwith what grows here.",
-    lead: "Crisp edges, soft centres. Made with Canadian butter, flour and eggs, in small batches, once a week.",
+    eyebrow: "Our own recipe · Small-batch, by hand",
+    headline: "Sweet days,",
+    headlineAccent: "not too sweet.",
+    lead: "We turn the sugar down so the chocolate, tea and butter can shine through.",
+    leadSecond: "A box of handmade cookies, for someone worth taking it slow with.",
     cta: "See this week's drop",
-    ctaClosed: "Get notified",
+    ctaClosed: "See what's next",
   },
 
-  pillars: {
-    title: "What goes in",
-    items: [
-      { k: "Butter", v: "Canadian", d: "Cultured butter from Canadian dairy. It is most of the flavour, so it is not the place to save money." },
-      { k: "Flour", v: "Canadian", d: "Unbleached all-purpose flour milled from Canadian wheat." },
-      { k: "Eggs", v: "Canadian", d: "Free-run eggs from BC farms." },
-    ],
-    // CFIA：可可、糖、香草不产自加拿大，不能宣称全部原料加拿大
-    footnote: "Made in Canada with domestic and imported ingredients. Chocolate, sugar and vanilla are sourced abroad.",
+  statement: {
+    eyebrow: "Not too sweet is a way of life",
+    heading: "We don't want cookies",
+    headingAccent: "that leave nothing",
+    headingTail: "but sugar behind.",
+    body: "Our own recipe uses 70% less sugar, letting the depth of cocoa, the lingering finish of matcha and the warmth of toasted nuts speak for themselves. Less sweetness makes every bite lighter, too.",
   },
 
   how: {

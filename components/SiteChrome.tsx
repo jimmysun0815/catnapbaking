@@ -14,10 +14,10 @@ const ZH_NAV = [
   { href: "#pickup", label: "取货方式" },
 ];
 const EN_NAV = [
-  { href: "#story", label: "Our story" },
-  { href: "#menu", label: "The menu" },
-  { href: "#ritual", label: "How we bake" },
-  { href: "#visit", label: "Find us" },
+  { href: "#why", label: "Why not too sweet" },
+  { href: "#lineup", label: "This bake" },
+  { href: "#ritual", label: "Our way" },
+  { href: "#pickup", label: "Pickup" },
 ];
 
 // 预热期只留讲产品的锚点，口味和取货都还没定
@@ -27,9 +27,9 @@ const ZH_NAV_TEASER = [
   { href: "#notify", label: "开业通知" },
 ];
 const EN_NAV_TEASER = [
-  { href: "#story", label: "Our story" },
-  { href: "#story2", label: "What goes in" },
-  { href: "#notify", label: "Notify me" },
+  { href: "#why", label: "Why not too sweet" },
+  { href: "#ritual", label: "Our way" },
+  { href: "#notify", label: "Get notified" },
 ];
 
 export type NavUser = { name: string | null; email: string; isAdmin: boolean } | null;
@@ -48,8 +48,8 @@ export function Header({
       {/* 页脚「回到顶部」的锚点。不能挂在 header 上：header 是 sticky，
           永远停在视口顶部，跳转到它等于原地不动。 */}
       <span id="top" className="top-anchor" aria-hidden="true" />
-    <header className={`nav ${zh ? "zh-nav" : "en-nav"}`}>
-      <BrandLockup locale={locale} tone={zh ? "cream" : "ink"} />
+    <header className="nav zh-nav">
+      <BrandLockup locale={locale} tone="cream" />
 
       <nav className={open ? "mobile-open" : ""}>
         {links.map((l) => (
@@ -94,13 +94,13 @@ export function Header({
         </div>
 
         {isTeaser ? (
-          <a href="#notify" className={`order-button ${zh ? "" : "order-button-dark"}`}>
-            {zh ? "订阅开业通知" : "Notify me"}
+          <a href="#notify" className="order-button">
+            {zh ? "订阅开业通知" : "Get notified"}
             <ArrowUpRight size={16} strokeWidth={1.8} />
           </a>
         ) : (
-          <Link href={`/${locale}/order`} className={`order-button ${zh ? "" : "order-button-dark"}`}>
-            {zh ? "预订本周曲奇" : "Reserve a box"}
+          <Link href={`/${locale}/order`} className="order-button">
+            {zh ? "预订本周曲奇" : "Reserve this week's cookies"}
             <ArrowUpRight size={16} strokeWidth={1.8} />
           </Link>
         )}
@@ -119,8 +119,8 @@ export function Footer({ locale, isTeaser }: { locale: Locale; isTeaser: boolean
   const zh = locale === "zh";
   const t = content(locale);
   return (
-    <footer className={`footer ${zh ? "zh-footer" : "en-footer"}`}>
-      <BrandLockup locale={locale} tone={zh ? "cream" : "ink"} />
+    <footer className="footer zh-footer">
+      <BrandLockup locale={locale} tone="cream" />
       <span>{t.footer.company} · {t.footer.location}</span>
       <Link href={`/${locale}/faq`}>{t.nav.faq}</Link>
       {!isTeaser && <Link href={`/${locale}/account`}>{t.nav.account}</Link>}

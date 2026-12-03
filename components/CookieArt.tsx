@@ -1,7 +1,7 @@
 /**
  * 曲奇插画，纯 CSS/DOM 画出来。
  * 中文首页 hero 已换成实拍图 /brand/04.jpg，CookieStack 留着备用；
- * 英文页的 GiantCookie 仍在用，暂时没有对应的实拍图。
+ * GiantCookie 原用于旧版英文首页，目前没有页面在用。
  */
 export function CookieStack() {
   return (
