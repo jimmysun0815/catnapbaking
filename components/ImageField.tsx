@@ -42,9 +42,10 @@ export function ImageField({
       <span className="image-field-label">{label}</span>
       <div className="image-field-row">
         {value
-          // 后台预览，图片可能来自存储桶也可能是代码里的旧路径，不走 next/image 的域名白名单
+          // 后台预览，图片可能来自存储桶也可能是代码里的旧路径，不走 next/image 的域名白名单。
+          // 站点设置里的图（微信二维码）完整显示原比例；商品和口味图按方形裁切预览
           // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={value} alt="" className="image-thumb" />
+          ? <img src={value} alt="" className={`image-thumb ${folder === "settings" ? "image-thumb-contain" : ""}`} />
           : <div className="image-thumb image-thumb-empty">无图</div>}
         <div className="image-field-actions">
           <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden

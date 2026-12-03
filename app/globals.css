@@ -962,4 +962,5 @@ img { max-width: 100%; }
 .image-field-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 14px; }
 .image-thumb { background: #ded1bb; display: block; height: 84px; object-fit: cover; width: 84px; }
 .image-thumb-sm { height: 48px; width: 48px; }
+.image-thumb-contain { height: auto; max-height: 160px; object-fit: contain; width: auto; max-width: 160px; }
 .image-thumb-empty { align-items: center; color: #8a6853; display: flex; font-size: 10px; justify-content: center; letter-spacing: .1em; }

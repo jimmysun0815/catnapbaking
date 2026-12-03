@@ -135,8 +135,8 @@ function wechatBlock(w: WeChatContact, locale: Locale): string {
     ${w.wechatId ? `<div style="font-family:${SANS};font-size:14px;color:${C.soft};margin:12px 0 0">
       ${zh ? "微信号" : "WeChat ID"}&nbsp;&nbsp;<b style="font-size:16px;letter-spacing:.04em;color:${C.cocoa}">${esc(w.wechatId)}</b>
     </div>` : ""}
-    ${w.wechatQrUrl ? `<img src="${esc(w.wechatQrUrl)}" width="120" height="120" alt="${zh ? "微信二维码" : "WeChat QR"}"
-      style="display:block;margin:14px 0 0;background:#fff;border:1px solid ${C.line};padding:5px" />` : ""}
+    ${w.wechatQrUrl ? `<img src="${esc(w.wechatQrUrl)}" width="200" alt="${zh ? "微信二维码" : "WeChat QR"}"
+      style="display:block;margin:14px 0 0;width:200px;max-width:100%;height:auto;background:#fff;border:1px solid ${C.line};padding:5px" />` : ""}
   </div>`;
 }
 
