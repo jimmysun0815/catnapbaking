@@ -147,6 +147,12 @@ export function LoginForm({
         {zh
           ? "我们只用邮箱发订单相关邮件。营销邮件需要你另行勾选同意，随时可退订。"
           : "We use your email for order messages only. Marketing needs separate consent and you can unsubscribe any time."}
+        <br />
+        {zh ? "登录即表示你同意我们的" : "By signing in you agree to our "}
+        <a href={`/${locale}/terms`}>{zh ? "服务条款" : "Terms of Service"}</a>
+        {zh ? "和" : " and "}
+        <a href={`/${locale}/privacy`}>{zh ? "隐私政策" : "Privacy Policy"}</a>
+        {zh ? "。" : "."}
       </p>
     </section>
   );

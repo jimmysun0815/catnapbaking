@@ -555,6 +555,11 @@ export function OrderForm({
               ? "结账页支持信用卡和支付宝。名额在结账时锁定 30 分钟，未付款自动释放。"
               : "Card or Alipay at checkout. Your spot is held for 30 minutes."}
             <br />{t.gstNote}
+            <br />
+            {/* 截单后不退、没来取货保留两天，这些规则在结账前要让顾客看得到 */}
+            {zh ? "结账即表示你同意" : "By checking out you agree to our "}
+            <a href={`/${locale}/terms`} target="_blank" rel="noopener">{zh ? "服务条款" : "Terms"}</a>
+            {zh ? "（截单后不可退款，未取货保留两天）。" : " (no refunds after the batch closes; missed pickups are held for two days)."}
           </p>
         </aside>
       </div>

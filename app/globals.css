@@ -875,6 +875,28 @@ img { max-width: 100%; }
 .order-group-meta { color: #826b5a; font-size: 12px; }
 .order-group-stats { color: #6c5042; font-size: 12.5px; margin-left: auto; }
 
+/* 隐私政策、服务条款 */
+.legal { max-width: 880px; }
+.legal-updated { color: #8a6853; font-size: 12px; letter-spacing: .04em; margin: 14px 0 0; }
+.legal-updated a, .legal-foot a, .auth-foot a, .summary-note a { border-bottom: 1px solid currentColor; color: #b65f3e; }
+.en-site .legal-updated { color: #b8b6bf; }
+.en-site .legal-updated a, .en-site .legal-foot a, .en-site .auth-foot a, .en-site .summary-note a { color: #ef7159; }
+.legal-intro { border-bottom: 1px solid rgba(51,36,30,.28); color: #33241e; font-size: 15.5px; line-height: 2; margin: 30px 0 0; padding-bottom: 30px; }
+.en-site .legal-intro { border-color: rgba(243,238,223,.25); color: #f3eedf; }
+.legal-section { border-bottom: 1px solid rgba(51,36,30,.12); padding: 28px 0 14px; }
+.en-site .legal-section { border-color: rgba(243,238,223,.14); }
+.legal-section h2 { align-items: baseline; display: flex; font-family: "Noto Serif SC", serif; font-size: 20px; font-weight: 600; gap: 14px; letter-spacing: -.02em; margin: 0 0 12px; }
+.en-site .legal-section h2 { font-family: "DM Serif Display", serif; font-size: 23px; font-weight: 400; }
+.legal-section h2 span { color: #b65f3e; font-family: inherit; font-size: 11px; font-weight: 400; letter-spacing: .12em; }
+.en-site .legal-section h2 span { color: #ef7159; font-family: "Space Grotesk", sans-serif; }
+.legal-section p, .legal-section li { color: #6c5042; font-size: 14.5px; line-height: 1.95; }
+.en-site .legal-section p, .en-site .legal-section li { color: #b8b6bf; }
+.legal-section p { margin: 0 0 12px; }
+.legal-section ul { list-style: disc; margin: 0 0 12px; padding-left: 1.2em; }
+.legal-section li { margin: 0 0 4px; }
+.legal-section li::marker { color: #b65f3e; }
+.legal-foot { font-size: 13px; margin: 32px 0 0; }
+
 /* 付款成功页：加微信 */
 .wechat-card { border-top: 1px solid rgba(51,36,30,.16); margin: 8px auto 36px; max-width: 360px; padding-top: 28px; }
 .wechat-card h2 { font-family: "Noto Serif SC", serif; font-size: 20px; font-weight: 600; letter-spacing: -.02em; margin: 0; }
