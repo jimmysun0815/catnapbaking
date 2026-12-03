@@ -775,6 +775,12 @@ img { max-width: 100%; }
 .history-status { color: #b65f3e; letter-spacing: .04em; }
 .en-site .history-status { color: #f2c879; }
 
+.order-label-short { display: none; }
+
+/* 登录后的账户入口：手机顶栏的图标、菜单里的退出登录 */
+.nav-account-icon { display: none; }
+.nav-menu-signout { background: none; border: 0; color: inherit; cursor: pointer; font: inherit; font-size: 14px; letter-spacing: .08em; opacity: .7; padding: 4px 0; }
+
 /* 窄屏专用的菜单项，桌面端隐藏 */
 .nav-narrow { display: none; }
 
@@ -811,6 +817,9 @@ img { max-width: 100%; }
   .nav-actions { gap: 8px; }
   .nav-actions .nav-user-link, .nav-actions .nav-user, .nav-actions .language-toggle { display: none; }
   .nav-narrow { display: block; }
+  .order-label-full { display: none; }
+  .order-label-short { display: inline; }
+  .nav-account-icon { align-items: center; border: 1px solid rgba(51,36,30,.25); border-radius: 50%; display: flex; flex: none; height: 38px; justify-content: center; width: 38px; }
   .order-button { gap: 8px; padding: 11px 14px; }
   .menu-button { margin-right: -8px; padding: 10px; }
   .nav nav a { font-size: 14px; padding: 4px 0; }

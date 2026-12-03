@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowUpRight, Menu, X } from "lucide-react";
+import { ArrowUpRight, Menu, UserRound, X } from "lucide-react";
 import { BrandLockup } from "./BrandMark";
 import { content } from "@/lib/content";
 import type { Locale } from "@/lib/types";
@@ -70,15 +70,19 @@ export function Header({
         {!isTeaser && !user && (
           <Link href={`/${locale}/login`} className="nav-narrow" onClick={() => setOpen(false)}>{t.nav.login}</Link>
         )}
+        {!isTeaser && user && (
+          <form action="/auth/signout" method="post" className="nav-narrow">
+            <button type="submit" className="nav-menu-signout">{zh ? "退出登录" : "Sign out"}</button>
+          </form>
+        )}
         <Link href={`/${other}`} className="nav-narrow" onClick={() => setOpen(false)}>{zh ? "English" : "中文"}</Link>
       </nav>
 
       <div className="nav-actions">
         {isTeaser ? null : user ? (
           <div className="nav-user">
-            <Link href={`/${locale}/account`} title={user.email}>
-              {user.name || user.email.split("@")[0]}
-            </Link>
+            {/* 原来只显示名字，看不出点了是去订单页。直接写「我的订单」，鼠标停留时显示登录的邮箱 */}
+            <Link href={`/${locale}/account`} title={user.email}>{t.nav.account}</Link>
             <form action="/auth/signout" method="post">
               <button type="submit" className="nav-signout">{zh ? "退出" : "Sign out"}</button>
             </form>
@@ -100,8 +104,16 @@ export function Header({
           </a>
         ) : (
           <Link href={`/${locale}/order`} className="order-button">
-            {zh ? "预订本周曲奇" : "Reserve this week's cookies"}
+            {/* 手机顶栏放不下长文字：会把菜单按钮挤出屏幕。窄屏换成短的 */}
+            <span className="order-label-full">{zh ? "预订本周曲奇" : "Reserve this week's cookies"}</span>
+            <span className="order-label-short">{zh ? "预订" : "Order"}</span>
             <ArrowUpRight size={16} strokeWidth={1.8} />
+          </Link>
+        )}
+
+        {!isTeaser && user && (
+          <Link href={`/${locale}/account`} className="nav-account-icon" aria-label={t.nav.account} title={t.nav.account}>
+            <UserRound size={20} strokeWidth={1.8} />
           </Link>
         )}
 
