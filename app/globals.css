@@ -875,6 +875,12 @@ img { max-width: 100%; }
 .order-group-meta { color: #826b5a; font-size: 12px; }
 .order-group-stats { color: #6c5042; font-size: 12.5px; margin-left: auto; }
 
+/* Google 官方登录按钮的容器。按钮本身是 Google 画的 iframe，这里只管宽度和占位 */
+.google-signin { display: flex; justify-content: center; min-height: 44px; width: 100%; }
+.google-signin > div { max-width: 400px; width: 100%; }
+.google-signin-loading { background: rgba(138,104,83,.1); height: 44px; }
+.en-site .google-signin-loading { background: rgba(243,238,223,.08); }
+
 /* 隐私政策、服务条款 */
 .legal { max-width: 880px; }
 .legal-updated { color: #8a6853; font-size: 12px; letter-spacing: .04em; margin: 14px 0 0; }

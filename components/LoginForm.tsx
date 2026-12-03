@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { safeNext } from "@/lib/safe-next";
+import { GoogleSignIn } from "./GoogleSignIn";
 import type { Locale } from "@/lib/types";
 
 /**
@@ -39,6 +40,7 @@ export function LoginForm({
   const nextPath = () =>
     safeNext(new URLSearchParams(window.location.search).get("next"), `/${locale}/account`);
 
+  /** 跳转式的 Google 登录。官方按钮用不了时的后备 */
   async function google() {
     if (!supabase) {
       setMsg(zh ? "演示模式：尚未配置 Supabase。" : "Demo mode: Supabase not configured.");
@@ -95,9 +97,18 @@ export function LoginForm({
               : "Sign in before ordering, so your receipt and pickup reminder reach you. No password needed.")}
       </p>
 
-      <button type="button" className="auth-oauth" onClick={google} disabled={busy}>
-        {zh ? "用 Google 账号登录" : "Continue with Google"}
-      </button>
+      <GoogleSignIn
+        supabase={supabase}
+        locale={locale}
+        theme={zh ? "light" : "dark"}
+        onSignedIn={() => { window.location.href = nextPath(); }}
+        onError={(m) => setMsg(m)}
+        fallback={
+          <button type="button" className="auth-oauth" onClick={google} disabled={busy}>
+            {zh ? "用 Google 账号登录" : "Continue with Google"}
+          </button>
+        }
+      />
 
       <div className="auth-divider">{zh ? "或用邮箱验证码" : "or email a code"}</div>
 
