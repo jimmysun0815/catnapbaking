@@ -33,6 +33,11 @@ export async function GET() {
     email_from_domain: (await emailConfig()).fromDomain,
     email_from_source: (await emailConfig()).sender.source,
     cron_secret_set: Boolean(process.env.CRON_SECRET),
+    // 区分「没有这个变量」和「变量存在但值是空的」。只列名字和是否为空，不回显值
+    cron_env: Object.keys(process.env).filter((k) => /cron/i.test(k)).sort()
+      .map((k) => `${k}${process.env[k] ? "" : " (empty)"}`),
+    // 每次部署都不一样，用来确认「重新部署」真的生效了
+    deploy_id: process.env.VERCEL_DEPLOYMENT_ID?.slice(-8) ?? null,
     data_source: isConfigured ? "supabase" : "demo seed",
   };
 
