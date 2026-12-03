@@ -7,6 +7,7 @@ import { fmtDay, fmtSlot } from "./time";
 import type { Locale } from "./types";
 import { ITEMS_WITH_FLAVOUR, itemLabel, shortOrderNo } from "./order-label";
 import { C, SANS, SERIF, button, emailLayout, esc, eyebrow, field, heading, panel, para } from "./email-layout";
+import { PICKUP_DETAIL } from "./pickup";
 
 /**
  * 邮件走 Resend。登录验证码不走这里，走 Supabase 的 SMTP（也已配成 Resend），
@@ -94,11 +95,32 @@ function pickupPanel(order: OrderRow, locale: Locale): string {
   // 时间一律按店铺时区排。服务器在 UTC，直接 toLocaleString 会差 7–8 小时
   const when = slot ? fmtSlot(slot.starts_at, slot.ends_at, locale) : (zh ? "另行通知" : "To be confirmed");
   const note = zh ? order.batches?.pickup_note_zh : order.batches?.pickup_note_en;
+  // 邮件里写具体地址（网站上只写大概区域）
+  const address = `${esc(PICKUP_DETAIL.address)}
+    <div style="margin-top:6px"><a href="${PICKUP_DETAIL.mapsUrl}" style="font-family:${SANS};font-size:13px;color:${C.clay}">${zh ? "在地图中打开 ↗" : "Open in Maps ↗"}</a></div>`;
   return panel(
     field(zh ? "取货时间" : "Pickup time", esc(when)) +
-    field(zh ? "取货地点" : "Pickup location", esc(order.batches?.pickup_address ?? ""), !note) +
-    (note ? `<div style="font-family:${SANS};font-size:13px;line-height:1.75;color:${C.soft};margin-top:14px;padding-top:12px;border-top:1px solid ${C.line}">${esc(note)}</div>` : "")
+    field(zh ? "取货地点" : "Pickup location", address, true) +
+    pickupPhotos(locale) +
+    (note ? `<div style="font-family:${SANS};font-size:13px;line-height:1.75;color:${C.soft};margin-top:16px;padding-top:12px;border-top:1px solid ${C.line}">${esc(note)}</div>` : "")
   );
+}
+
+/**
+ * 地址下面并排两张一样大的图：航拍示意、门口实景。
+ * 两张原图都裁成 800×700，单元格各占一半宽，所以显示出来一样大。
+ */
+function pickupPhotos(locale: Locale): string {
+  const zh = locale === "zh";
+  const cells = PICKUP_DETAIL.photos.map((p, i) => `
+    <td width="50%" valign="top" style="padding:${i === 0 ? "0 6px 0 0" : "0 0 0 6px"}">
+      <a href="${SITE_URL}${p.src}" style="text-decoration:none">
+        <img src="${SITE_URL}${p.src}" width="240" alt="${esc(zh ? p.zh : p.en)}"
+             style="display:block;width:100%;max-width:240px;height:auto;border:1px solid ${C.line};background:#fff" />
+      </a>
+      <div style="font-family:${SANS};font-size:11.5px;line-height:1.6;color:${C.soft};margin-top:6px">${esc(zh ? p.zh : p.en)}</div>
+    </td>`).join("");
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0 0"><tr>${cells}</tr></table>`;
 }
 
 /** 添加微信。后台没填微信号和二维码时整块不出现。微信号在上，二维码在下 */
