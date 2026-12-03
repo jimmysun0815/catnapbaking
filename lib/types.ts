@@ -114,6 +114,8 @@ export type Order = {
   /** 店主写的备注，取货核对时用。顾客看不到 */
   admin_note?: string | null;
   picked_up_at?: string | null;
+  /** 未付款订单的名额锁定到期时间 */
+  expires_at?: string | null;
   created_at: string;
   paid_at: string | null;
   items: OrderItem[];

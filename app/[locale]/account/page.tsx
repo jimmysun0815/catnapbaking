@@ -4,13 +4,20 @@ import { getOrdersForUser } from "@/lib/data";
 import { getSessionUser } from "@/lib/supabase/server";
 import { formatCents } from "@/lib/money";
 import { PageShell } from "@/components/PageShell";
-import type { Locale } from "@/lib/types";
+import type { Locale, Order } from "@/lib/types";
 import { getIsTeaser } from "@/lib/site-mode";
 import { fmtDateTime } from "@/lib/time";
 import { itemLabel, shortOrderNo } from "@/lib/order-label";
 
 // 顾客自己的订单，必须实时读取
 export const dynamic = "force-dynamic";
+
+/** 给顾客看的状态：超时没付、结账页取消、锁定已过期的待付款，统一算「未完成付款」 */
+function displayStatus(o: Order): string {
+  if (o.status === "expired" || o.status === "cancelled") return "unpaid";
+  if (o.status === "pending" && o.expires_at && new Date(o.expires_at).getTime() <= Date.now()) return "unpaid";
+  return o.status;
+}
 
 export default async function AccountPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale: raw } = await params;
@@ -21,9 +28,8 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
   const zh = locale === "zh";
 
   const user = await getSessionUser();
-  // 没付成的单（还在锁定中的、超时的、取消的）不算「买过的」，不在这里列出来
-  const orders = (await getOrdersForUser(user?.id ?? null))
-    .filter((o) => !["pending", "expired", "cancelled"].includes(o.status));
+  // 所有订单都列出来，包括没付成的，标清楚状态，顾客才不会以为单子丢了
+  const orders = await getOrdersForUser(user?.id ?? null);
 
   const STATUS: Record<string, [string, string]> = {
     paid: ["已付款，备货中", "Paid — baking"],
@@ -31,7 +37,13 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
     picked_up: ["已取货", "Picked up"],
     no_show: ["未取货", "Not picked up"],
     refunded: ["已退款", "Refunded"],
+    // 结账页还开着，30 分钟内付款就算数
+    pending: ["待付款", "Awaiting payment"],
+    // 超时没付、或在结账页取消了，名额已释放
+    // 不写「未扣款」：付款通知没送到时（webhook 故障），钱可能已经扣了，订单却还停在这里
+    unpaid: ["未完成付款", "Payment not completed"],
   };
+  const statusOf = displayStatus;
 
   return (
     <PageShell locale={locale} user={user ? { name: user.name, email: user.email, isAdmin: user.isAdmin } : null}>
@@ -50,17 +62,22 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
           <p className="notice-box" style={{ marginTop: 32 }}>
             {user
               ? (zh ? "还没有订单。" : "No orders yet.")
-              : (zh ? "登录后可以看到你的订单。" : "Sign in to see your orders.")}
+              : <>
+                  {zh ? "登录后可以看到你的订单。" : "Sign in to see your orders. "}
+                  <Link href={`/${locale}/login?next=${encodeURIComponent(`/${locale}/account`)}`} className="link-quiet">
+                    {zh ? "去登录 →" : "Sign in →"}
+                  </Link>
+                </>}
           </p>
         )}
 
         <div className="order-history">
           {orders.map((o) => (
-            <article className="history-row" key={o.id}>
+            <article className={`history-row ${statusOf(o) === "unpaid" ? "history-row-muted" : ""}`} key={o.id}>
               <div>
                 <div className="history-no">
                   {zh ? "订单号 " : "Order "}{shortOrderNo(o.order_no)}
-                  {STATUS[o.status] && <span className="history-status"> · {STATUS[o.status][zh ? 0 : 1]}</span>}
+                  {STATUS[statusOf(o)] && <span className="history-status"> · {STATUS[statusOf(o)][zh ? 0 : 1]}</span>}
                 </div>
                 <div className="history-items">
                   {o.items.map((i, n) => (
@@ -75,12 +92,6 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
             </article>
           ))}
         </div>
-
-        <p className="admin-foot-note" style={{ maxWidth: 560 }}>
-          {zh
-            ? "企业订单可在这里下载含 GST 号的 PDF 发票，用于报销。"
-            : "Corporate orders can download a PDF invoice with our GST number here."}
-        </p>
       </section>
     </PageShell>
   );

@@ -773,6 +773,9 @@ img { max-width: 100%; }
 .auth-secondary { display: flex; gap: 20px; justify-content: space-between; margin-top: 12px; }
 .auth-secondary button { background: none; border: 0; padding: 10px 0; }
 .history-status { color: #b65f3e; letter-spacing: .04em; }
+/* 没付成的订单：照样列出来，但颜色淡一点，和真正买过的区分开 */
+.history-row-muted { opacity: .55; }
+.history-row-muted .history-status { color: #8a6853; }
 .en-site .history-status { color: #f2c879; }
 
 .order-label-short { display: none; }
