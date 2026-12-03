@@ -54,8 +54,7 @@ export default async function OrderPage({
 
   // 预热期本页在上面已经 redirect 了，能走到这里必然是 live
   const shell = (children: React.ReactNode) => (
-    <div className={`site ${zh ? "zh-site" : "en-site"}`}>
-      {!zh && <div className="en-noise" />}
+    <div className="site zh-site">
       <Header locale={locale} user={nav} isTeaser={false} />
       <main>{children}</main>
       <Footer locale={locale} isTeaser={false} />
