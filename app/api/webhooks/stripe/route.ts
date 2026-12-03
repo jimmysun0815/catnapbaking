@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
-import { markOrderPaid, releaseOrderHold, markOrderRefunded } from "@/lib/orders";
+import { releaseOrderHold, markOrderRefunded } from "@/lib/orders";
+import { applyCheckoutSession } from "@/lib/stripe-sync";
 
 /**
  * Stripe webhook。Stripe 开户后配上 STRIPE_WEBHOOK_SECRET 即生效。
@@ -12,37 +13,6 @@ import { markOrderPaid, releaseOrderHold, markOrderRefunded } from "@/lib/orders
  *
  * 状态流转全部委托给 lib/orders.ts，和模拟支付走同一套逻辑。
  */
-/**
- * 顾客实际用的支付方式和 Stripe 收的手续费。
- *
- * session.payment_method_types 只是「这一单允许哪些方式」，取第一个会把
- * 支付宝付的单记成信用卡。要从 PaymentIntent 上看实际用的那一个。
- * 手续费在 Charge 的 balance_transaction 上；没取到也不影响标记付款。
- */
-async function paymentDetails(s: Stripe, paymentIntentId: string | null) {
-  if (!paymentIntentId) return { method: null, feeCents: null };
-  let method: string | null = null;
-  // 付款完成的那一刻，Stripe 往往还没生成手续费记录（balance_transaction），
-  // 要晚一两秒才有。实测线上第一单就因此记成了 0。读不到就隔一秒再读，最多三次；
-  // 还是没有就不写，月报会按费率估算
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const pi = await s.paymentIntents.retrieve(paymentIntentId, {
-        expand: ["payment_method", "latest_charge.balance_transaction"],
-      });
-      const pm = pi.payment_method;
-      method = pm && typeof pm === "object" ? pm.type : method;
-      const charge = pi.latest_charge;
-      const bt = charge && typeof charge === "object" ? charge.balance_transaction : null;
-      if (bt && typeof bt === "object") return { method, feeCents: bt.fee };
-    } catch (e) {
-      console.error("[webhook] 读取付款详情失败", paymentIntentId, e);
-    }
-    if (attempt < 2) await new Promise((r) => setTimeout(r, 1000));
-  }
-  return { method, feeCents: null };
-}
-
 export async function POST(req: Request) {
   const s = stripe();
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -98,26 +68,7 @@ export async function POST(req: Request) {
       case "checkout.session.completed":
       case "checkout.session.async_payment_succeeded": {
         const session = object as Stripe.Checkout.Session | null;
-        const orderNo = session?.metadata?.order_no;
-        if (!session || !orderNo) break;
-        // 钱没到账就不能标成已付款。等 async_payment_succeeded 再处理
-        if (session.payment_status === "unpaid") break;
-        // 退款事件只带 payment_intent，付款时不记下来，以后就对不上单
-        const pi = typeof session.payment_intent === "string" ? session.payment_intent : null;
-        const details = await paymentDetails(s, pi);
-        await markOrderPaid({
-          orderNo,
-          method: details.method ?? "card",
-          eventId,                                 // Stripe 会重推，靠它幂等
-          paymentRef: session.id,
-          paymentIntentRef: pi,
-          totalCents: session.amount_total ?? null,
-          feeCents: details.feeCents,
-          // 不用 Stripe 的 customer_details 覆盖联系人：那是持卡人信息，
-          // 可能是帮朋友付款的人。取货认的是顾客在下单页填的取货人
-          locale: session.metadata?.locale === "en" ? "en" : "zh",
-          moneyReceived: true,
-        });
+        if (session) await applyCheckoutSession(s, session, eventId);
         break;
       }
 

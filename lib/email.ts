@@ -243,6 +243,30 @@ export async function sendTestEmail(to: string): Promise<{ ok: true } | { ok: fa
   }
 }
 
+/**
+ * 给店主的提醒。收件人是后台的所有管理员（profiles.is_admin）。
+ * 定时对账发现「钱扣了、网站却没收到付款通知」时用：说明 webhook 出了问题，要去看一眼。
+ */
+export async function sendAdminNotice(subject: string, lines: string[]) {
+  const db = serviceClient();
+  if (!db) return;
+  const { data } = await db.from("profiles").select("email").eq("is_admin", true);
+  const to = (data ?? []).map((r) => r.email as string).filter(Boolean);
+  if (to.length === 0) { console.warn("[admin-notice] 没有管理员邮箱", subject); return; }
+  const html = emailLayout({
+    lang: "zh",
+    preheader: subject,
+    body:
+      eyebrow("后台提醒 · Admin") +
+      heading(esc(subject)) +
+      lines.map((l) => para(esc(l), { muted: true, size: 14 })).join("") +
+      button(`${SITE_URL}/admin/orders`, "打开后台订单"),
+  });
+  for (const addr of to) {
+    await send(addr, `${subject} · 不太甜研究所后台`, html).catch((e) => console.error("[admin-notice] failed", addr, e));
+  }
+}
+
 /** 后台预览用的示例订单，字段和真实订单一致 */
 export function sampleOrder(): OrderRow {
   const day = new Date(Date.now() + 2 * 86400_000);

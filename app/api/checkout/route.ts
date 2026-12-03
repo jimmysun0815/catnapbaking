@@ -210,6 +210,13 @@ export async function POST(req: Request) {
       payment_ref: session.id,
       expires_at: new Date((session.expires_at ?? stripeExpiresAt) * 1000).toISOString(),
     }).eq("id", orderId);
+    // 1 分钟后开始定时对账（见 /api/cron/reconcile）。迁移 014 没执行时这两列不存在，
+    // 写入会失败，所以单独写一次，不影响上面两列
+    const { error: recheckErr } = await db.from("orders").update({
+      recheck_count: 0,
+      next_recheck_at: new Date(Date.now() + 60_000).toISOString(),
+    }).eq("id", orderId);
+    if (recheckErr) console.warn("[checkout] 没能安排定时对账（是否已执行 014？）", recheckErr.message);
   }
 
   return NextResponse.json({
