@@ -165,7 +165,7 @@ export function BatchForm({ flavours, dbReady }: { flavours: Flavour[]; dbReady:
                 <button key={fl.id} type="button" aria-pressed={on}
                   className={`pay-method ${on ? "is-on" : ""}`}
                   onClick={() => setPicked((p) => on ? p.filter((x) => x !== fl.id) : [...p, fl.id])}>
-                  {fl.name_zh}
+                  {fl.name_zh}{fl.is_mix ? "（混装，按其他勾选口味平分）" : ""}
                 </button>
               );
             })}

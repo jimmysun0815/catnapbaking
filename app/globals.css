@@ -876,6 +876,15 @@ img { max-width: 100%; }
 .en-site .flavour-row { background: rgba(243,238,223,.06); }
 .flavour-row-name { flex: 1; font-size: 15px; min-width: 0; }
 .flavour-dot { border-radius: 50%; flex: none; height: 34px; object-fit: cover; width: 34px; }
+/* 混装那一行下面写一盒里各几块 */
+.flavour-row-sub { color: #8a6853; display: block; font-size: 12px; margin-top: 2px; }
+.en-site .flavour-row-sub { color: #b8b6bf; }
+/* 各口味价格不同时，每行自己的价格 */
+.flavour-row-price { font-family: "Noto Serif SC", serif; font-size: 16px; font-weight: 500; white-space: nowrap; }
+.en-site .flavour-row-price { font-family: "Space Grotesk", sans-serif; font-weight: 600; }
+.flavour-row-price s { color: #8a6853; font-size: 12px; font-weight: 400; margin-right: 6px; }
+.flavour-row-price.is-sale { color: #b65f3e; }
+.en-site .flavour-row-price.is-sale { color: #f2c879; }
 
 /* 订单页：按批次分组，可折叠 */
 .order-group { border-top: 1px solid #33241e; margin-top: 30px; padding-bottom: 6px; }

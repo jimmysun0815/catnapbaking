@@ -12,6 +12,8 @@ import { serviceClient } from "@/lib/supabase";
 import { getSessionUser } from "@/lib/supabase/server";
 import { isConfigured } from "@/lib/supabase";
 import { redeemCoupon, couponMessage } from "@/lib/coupons";
+import { mixComponents, mixLabel, offeredFlavours, splitMix } from "@/lib/mix";
+import type { MixPart } from "@/lib/types";
 
 const Body = z.object({
   locale: z.enum(["zh", "en"]),
@@ -68,7 +70,10 @@ export async function POST(req: Request) {
     const variant = product?.variants.find((v) => v.id === it.variantId);
     if (!product || !variant) return null;
     const flavour = it.flavourId ? flavours.find((f) => f.id === it.flavourId) ?? null : null;
-    return { product, variant, quantity: it.quantity, flavourId: it.flavourId ?? null, flavour };
+    return {
+      product, variant, quantity: it.quantity, flavourId: it.flavourId ?? null, flavour,
+      mixSplit: null as MixPart[] | null,
+    };
   });
   if (lines.some((l) => l === null)) {
     return NextResponse.json({ error: "unknown variant" }, { status: 400 });
@@ -84,16 +89,19 @@ export async function POST(req: Request) {
     );
   }
 
-  // 能选的口味 = 这一期批次勾选的口味，和下单页同一个口径（批次没勾时退回全部上架口味）。
+  // 能选的口味 = 这一期批次勾选的口味，和下单页同一个口径（lib/mix.ts）。
   // 浏览器传来的 id 不能直接信
-  const inBatch = flavours.filter((f) => batch!.flavour_ids.includes(f.id));
-  const allowed = new Set((inBatch.length ? inBatch : flavours).map((f) => f.id));
+  const offered = offeredFlavours(batch!, flavours);
+  const allowed = new Set(offered.map((f) => f.id));
+  const components = mixComponents(offered);
   for (const l of valid) {
     if (allowed.size > 0) {
       // 每一行都必须带口味，否则烘焙清单上不知道该烤哪种
       if (!(l.flavourId && allowed.has(l.flavourId))) {
         return NextResponse.json({ error: "unknown flavour" }, { status: 400 });
       }
+      // 混装：按这一期的口味平分，配比随订单存下来，烘焙清单照它拆
+      if (l.flavour?.is_mix) l.mixSplit = splitMix(l.variant.cookie_count, components);
     } else {
       // 口味库是空的：只按数量卖，不记口味
       l.flavourId = null; l.flavour = null;
@@ -171,14 +179,14 @@ export async function POST(req: Request) {
         quantity: l.quantity,
         price_data: {
           currency: "cad",
-          unit_amount: effectivePrice(batch!, l.variant),
+          unit_amount: effectivePrice(batch!, l.variant, l.flavourId),
           product_data: {
             // 结账页上要看得出每一行是什么口味
             name: (locale === "zh" ? l.variant.name_zh : l.variant.name_en)
               + (l.flavour ? ` · ${locale === "zh" ? l.flavour.name_zh : l.flavour.name_en}` : ""),
-            description: locale === "zh"
-              ? `每盒 ${l.variant.cookie_count} 块`
-              : `${l.variant.cookie_count} cookies`,
+            description: l.mixSplit
+              ? mixLabel(l.mixSplit, locale)
+              : locale === "zh" ? `每盒 ${l.variant.cookie_count} 块` : `${l.variant.cookie_count} cookies`,
           },
         },
       })),

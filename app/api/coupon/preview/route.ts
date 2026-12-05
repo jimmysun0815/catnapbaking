@@ -17,6 +17,8 @@ const Body = z.object({
   items: z.array(z.object({
     variantId: z.string(),
     quantity: z.number().int().positive().max(50),
+    // 口味价格可能不同，和结账一样按「规格 + 口味」计价
+    flavourId: z.string().nullable().optional(),
   })).min(1),
 });
 
@@ -36,7 +38,7 @@ export async function POST(req: Request) {
   for (const it of items) {
     const v = variants.find((x) => x.id === it.variantId);
     if (!v) return NextResponse.json({ ok: false, message: "购物车有误" }, { status: 400 });
-    subtotal += effectivePrice(batch, v) * it.quantity;
+    subtotal += effectivePrice(batch, v, it.flavourId ?? null) * it.quantity;
   }
 
   const r = await previewCoupon(code, subtotal);

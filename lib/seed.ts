@@ -22,13 +22,24 @@ export const FLAVOURS: Flavour[] = [
     desc_en: "Belgian dark chocolate, finished with sea salt. Crisp edges, soft centre.",
   },
   {
-    id: "f-osmanthus",
-    slug: "osmanthus-oolong",
-    image_url: "/brand/wulong.webp",
-    name_zh: "桂花乌龙",
-    name_en: "Osmanthus Oolong",
-    desc_zh: "乌龙茶粉配干桂花，茶香清淡。",
-    desc_en: "Oolong tea powder with dried osmanthus blossom.",
+    id: "f-matcha",
+    slug: "matcha-white-chocolate",
+    image_url: null,
+    name_zh: "抹茶白巧",
+    name_en: "Matcha White Chocolate",
+    desc_zh: "抹茶配白巧克力，中间一点果酱。",
+    desc_en: "Matcha with white chocolate and a dab of jam.",
+  },
+  {
+    // 混装：一盒里按这一期的其他口味平分
+    id: "f-mix",
+    slug: "mixed-box",
+    image_url: null,
+    name_zh: "混装",
+    name_en: "Mixed Box",
+    desc_zh: "两种口味各一半。",
+    desc_en: "Half and half.",
+    is_mix: true,
   },
 ];
 
@@ -61,6 +72,8 @@ export const PRODUCTS: Product[] = [
         cookie_count: 12,
         price_cents: 4600,
         sort_order: 2,
+        // 演示按口味定价：抹茶贵一点，混装介于两者之间
+        flavour_prices: { "f-matcha": 5000, "f-mix": 4800 },
       },
     ],
   },
@@ -85,7 +98,7 @@ export const BATCHES: Batch[] = [
       { id: "s-2", starts_at: at(2, 19), ends_at: at(2, 20), max_orders: 12, orders_taken: 7 },
       { id: "s-3", starts_at: at(2, 20), ends_at: at(2, 21), max_orders: 12, orders_taken: 3 },
     ],
-    flavour_ids: ["f-classic", "f-osmanthus"],
+    flavour_ids: ["f-classic", "f-matcha", "f-mix"],
     prices: {},
   },
 ];
@@ -99,7 +112,17 @@ export const ORDERS: Order[] = [
     slot_id: "s-1", subtotal_cents: 4600, total_cents: 4600, fee_cents: 163,
     payment_method: "card", gift_message: null,
     created_at: at(0, 11, 12), paid_at: at(0, 11, 13),
-    items: [{ variant_id: "v-12", flavour_id: "f-classic", quantity: 1, unit_price_cents: 4600, variant_name_zh: "12 个礼盒", variant_name_en: "Gift Box of 12", cookie_count: 12 }],
+    items: [
+      { variant_id: "v-12", flavour_id: "f-classic", quantity: 1, unit_price_cents: 4600, variant_name_zh: "12 个礼盒", variant_name_en: "Gift Box of 12", cookie_count: 12 },
+      {
+        variant_id: "v-12", flavour_id: "f-mix", quantity: 2, unit_price_cents: 4800, variant_name_zh: "12 个礼盒", variant_name_en: "Gift Box of 12", cookie_count: 12,
+        flavours: { name_zh: "混装", name_en: "Mixed Box" },
+        mix_split: [
+          { flavour_id: "f-classic", name_zh: "经典巧克力曲奇", name_en: "Classic Chocolate Chip", count: 6 },
+          { flavour_id: "f-matcha", name_zh: "抹茶白巧", name_en: "Matcha White Chocolate", count: 6 },
+        ],
+      },
+    ],
   },
   {
     id: "o-2", order_no: "CN-2609-0041", batch_id: "b-current",

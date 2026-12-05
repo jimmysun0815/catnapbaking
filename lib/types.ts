@@ -1,5 +1,8 @@
 export type Locale = "zh" | "en";
 
+/** 混装里的一种口味和块数 */
+export type MixPart = { flavour_id: string; name_zh: string; name_en: string; count: number };
+
 export type FlavourMode = "none" | "single" | "mix";
 
 export type Flavour = {
@@ -13,6 +16,8 @@ export type Flavour = {
   image_url?: string | null;
   active?: boolean;
   sort_order?: number;
+  /** 混装：一盒里按这一期勾选的其他口味平分。迁移 015 之前没有这一列，视为 false */
+  is_mix?: boolean;
 };
 
 export type Variant = {
@@ -30,6 +35,8 @@ export type Variant = {
   sale_price_cents?: number | null;
   sale_starts_at?: string | null;
   sale_ends_at?: string | null;
+  /** 按口味定的常规价，flavour_id -> price_cents。没有的口味按 price_cents 卖 */
+  flavour_prices?: Record<string, number>;
 };
 
 export type Product = {
@@ -92,6 +99,8 @@ export type OrderItem = {
   variant_name_zh: string;
   variant_name_en: string;
   cookie_count: number;
+  /** 混装那一盒里每种口味几块，下单时的快照。不是混装为 null */
+  mix_split?: MixPart[] | null;
   /** 关联查出来的口味名。不分口味的商品为 null */
   flavours?: { name_zh: string; name_en: string } | null;
 };

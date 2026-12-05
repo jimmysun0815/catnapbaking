@@ -4,6 +4,7 @@ import { ArrowUpRight, ChevronRight, Clock3, MapPin, Sparkles, Star } from "luci
 import { content, PICKUP } from "@/lib/content";
 import { formatCents } from "@/lib/money";
 import { effectivePrice } from "@/lib/data";
+import { offeredFlavours } from "@/lib/mix";
 import { Header, Footer, type NavUser } from "@/components/SiteChrome";
 import { CatMarkLarge } from "@/components/BrandMark";
 import { Waitlist } from "@/components/Waitlist";
@@ -101,6 +102,13 @@ const COPY = {
     ],
   },
 } as const;
+
+/** 「$46 起」：这一期能选的口味里最便宜的那一盒（口味价格可能不同） */
+function fromPrice(batch: Batch, variant: Product["variants"][number], flavours: Flavour[]): number {
+  const offered = offeredFlavours(batch, flavours);
+  if (offered.length === 0) return effectivePrice(batch, variant);
+  return Math.min(...offered.map((f) => effectivePrice(batch, variant, f.id)));
+}
 
 export async function Home({
   locale, batch, product, flavours, user = null,
@@ -283,7 +291,7 @@ export async function Home({
             <h2>{c.pickupTitle}</h2>
             <p>
               {c.pickupSchedule}<br />
-              {batch ? c.pickupPrice(formatCents(effectivePrice(batch, product.variants[0]), locale)) : ""}
+              {batch ? c.pickupPrice(formatCents(fromPrice(batch, product.variants[0], flavours), locale)) : ""}
               {c.pickupTerms}
             </p>
           </div>

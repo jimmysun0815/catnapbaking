@@ -1,4 +1,4 @@
-import { getCurrentBatch, getProductsForAdmin, effectivePrice, usingDemoData } from "@/lib/data";
+import { getCurrentBatch, getFlavoursForAdmin, getProductsForAdmin, effectivePrice, usingDemoData } from "@/lib/data";
 import { requireAdmin } from "@/lib/admin-guard";
 import { VariantRow, NewVariantRow } from "@/components/VariantRow";
 import { ProductEditor } from "@/components/ProductEditor";
@@ -12,7 +12,11 @@ export const dynamic = "force-dynamic";
  */
 export default async function ProductsAdmin() {
   await requireAdmin();
-  const [products, batch] = await Promise.all([getProductsForAdmin(), getCurrentBatch()]);
+  const [products, batch, allFlavours] = await Promise.all([
+    getProductsForAdmin(), getCurrentBatch(), getFlavoursForAdmin(),
+  ]);
+  // 每个上架口味都可以单独定价（含混装）
+  const flavours = allFlavours.filter((f) => f.active ?? true);
 
   return (
     <>
@@ -71,9 +75,13 @@ export default async function ProductsAdmin() {
               </thead>
               <tbody>
                 {p.variants.map((v) => (
-                  <VariantRow key={v.id} variant={v} actualCents={effectivePrice(batch, v)} />
+                  <VariantRow key={v.id} variant={v} actualCents={effectivePrice(batch, v)}
+                    flavours={flavours}
+                    flavourActual={flavours
+                      .filter((f) => v.flavour_prices?.[f.id] != null)
+                      .map((f) => ({ name: f.name_zh, cents: effectivePrice(batch, v, f.id) }))} />
                 ))}
-                <NewVariantRow productId={p.id} />
+                <NewVariantRow productId={p.id} flavours={flavours} />
               </tbody>
             </table>
           </div>
@@ -84,6 +92,7 @@ export default async function ProductsAdmin() {
         促销价在起止时间内自动生效、到点自动恢复原价，时间按温哥华时间。优惠码作用在促销价之上（先打折，再用码）。
         商品和规格都可以删除；已经有订单用到的删不掉，会提示改为下架。
         口味不在这里管：在「批次」页建口味，并在建批次时勾选这一周卖哪几个。
+        某个口味要卖不同的价，在规格的「编辑」里按口味填；「顾客现在付」下面的小字是单独定了价的口味。
       </p>
     </>
   );

@@ -78,6 +78,10 @@ export function shortId(length = 4): string {
 
 /** 数据库列不存在：多半是迁移还没执行，给一句能照着做的提示而不是原始报错 */
 export function explainDbError(message: string): string {
+  // 按口味定价和混装是 015 加的，单独指出来，不然会去补跑早就执行过的 011
+  if (/is_mix|mix_split|variant_flavour_prices/i.test(message)) {
+    return "数据库结构还没更新，请先在 Supabase 执行 015_flavour_pricing_and_mix.sql。";
+  }
   if (/column .* does not exist|could not find the .* column|schema cache/i.test(message)) {
     return "数据库结构还没更新，请先在 Supabase 执行 011_catalogue_admin.sql。";
   }

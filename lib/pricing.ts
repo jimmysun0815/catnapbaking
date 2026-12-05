@@ -4,7 +4,7 @@ import type { Batch, Variant } from "./types";
  * 价格规则，全站只有这一处。前台展示、结账计价、Stripe 金额都从这里取，
  * 不会出现页面上写着打折、结账却按原价收的情况。
  *
- * 优先级：批次专属价 > 生效中的促销价 > 常规价。
+ * 优先级：批次专属价 > 生效中的促销价 > 常规价。口味另有价的，按差额平移（见 effectivePrice）。
  * 优惠码不在这里：它作用在这里算出的金额之上（先打折，再用码）。
  */
 
@@ -18,11 +18,28 @@ export function saleActive(v: Variant, now = Date.now()): boolean {
   return true;
 }
 
-/** 顾客实际要付的单价（分） */
-export function effectivePrice(batch: Batch | null, variant: Variant, now = Date.now()): number {
+/** 这个口味在这个规格下的常规价：后台按口味定了价就用它，没定就用规格的常规价 */
+export function regularPrice(variant: Variant, flavourId: string | null = null): number {
+  const own = flavourId ? variant.flavour_prices?.[flavourId] : undefined;
+  return own ?? variant.price_cents;
+}
+
+/**
+ * 顾客实际要付的单价（分）。
+ *
+ * 批次价和促销价是按规格设的。口味另有价时按「差额平移」：
+ * 规格常规价 $46、促销 $40（便宜 $6），抹茶定价 $50 → 抹茶卖 $44。
+ * 这样一次促销对所有口味便宜同样多，不用每个口味各设一遍。
+ */
+export function effectivePrice(
+  batch: Batch | null, variant: Variant, flavourId: string | null = null, now = Date.now(),
+): number {
   const batchPrice = batch?.prices?.[variant.id];
-  if (batchPrice != null) return batchPrice;
-  return saleActive(variant, now) ? variant.sale_price_cents! : variant.price_cents;
+  const variantPrice = batchPrice != null
+    ? batchPrice
+    : saleActive(variant, now) ? variant.sale_price_cents! : variant.price_cents;
+  const off = variant.price_cents - variantPrice;
+  return Math.max(0, regularPrice(variant, flavourId) - off);
 }
 
 export type PriceInfo = {
@@ -34,15 +51,18 @@ export type PriceInfo = {
   percentOff: number;
 };
 
-export function priceInfo(batch: Batch | null, variant: Variant, now = Date.now()): PriceInfo {
-  const price = effectivePrice(batch, variant, now);
-  if (price >= variant.price_cents || variant.price_cents <= 0) {
+export function priceInfo(
+  batch: Batch | null, variant: Variant, flavourId: string | null = null, now = Date.now(),
+): PriceInfo {
+  const price = effectivePrice(batch, variant, flavourId, now);
+  const regular = regularPrice(variant, flavourId);
+  if (price >= regular || regular <= 0) {
     return { price, original: null, percentOff: 0 };
   }
   return {
     price,
-    original: variant.price_cents,
-    percentOff: Math.round((1 - price / variant.price_cents) * 100),
+    original: regular,
+    percentOff: Math.round((1 - price / regular) * 100),
   };
 }
 

@@ -24,17 +24,29 @@ export default async function BakeSheet() {
       byVariant.set(i.variant_id, cur);
     }
   }
-  // 按口味汇总：和面是按口味分开和的，这张表才是真正照着烤的
-  const byFlavour = new Map<string, { name: string; boxes: number; cookies: number }>();
+  // 按口味汇总：和面是按口味分开和的，这张表才是真正照着烤的。
+  // 混装盒按下单时记下的配比拆回各口味：一盒「经典 6 + 抹茶 6」算经典 6 块、抹茶 6 块
+  const byFlavour = new Map<string, { name: string; boxes: number; mixCookies: number; cookies: number }>();
   // 按「规格 + 口味」汇总：装盒时照着这张表分
   const byLine = new Map<string, { name: string; boxes: number }>();
   for (const o of orders) {
     for (const i of o.items) {
       const fKey = i.flavour_id ?? "-";
-      const f = byFlavour.get(fKey) ?? { name: i.flavours?.name_zh ?? "不分口味", boxes: 0, cookies: 0 };
-      f.boxes += i.quantity;
-      f.cookies += i.quantity * i.cookie_count;
-      byFlavour.set(fKey, f);
+      if (i.mix_split?.length) {
+        for (const part of i.mix_split) {
+          const f = byFlavour.get(part.flavour_id)
+            ?? { name: part.name_zh, boxes: 0, mixCookies: 0, cookies: 0 };
+          f.mixCookies += i.quantity * part.count;
+          f.cookies += i.quantity * part.count;
+          byFlavour.set(part.flavour_id, f);
+        }
+      } else {
+        const f = byFlavour.get(fKey)
+          ?? { name: i.flavours?.name_zh ?? "不分口味", boxes: 0, mixCookies: 0, cookies: 0 };
+        f.boxes += i.quantity;
+        f.cookies += i.quantity * i.cookie_count;
+        byFlavour.set(fKey, f);
+      }
 
       const lKey = `${i.variant_id}|${fKey}`;
       const l = byLine.get(lKey) ?? { name: itemLabel(i), boxes: 0 };
@@ -85,13 +97,14 @@ export default async function BakeSheet() {
         <h2>按口味（和面照这张）</h2>
         <table className="admin-table" style={{ marginTop: 16 }}>
           <thead>
-            <tr><th>口味</th><th className="num">盒数</th><th className="num">曲奇块数</th><th className="num">含 10% 损耗</th></tr>
+            <tr><th>口味</th><th className="num">整盒</th><th className="num">混装里的块数</th><th className="num">曲奇块数</th><th className="num">含 10% 损耗</th></tr>
           </thead>
           <tbody>
             {[...byFlavour.entries()].map(([k, v]) => (
               <tr key={k}>
                 <td>{v.name}</td>
                 <td className="num">{v.boxes}</td>
+                <td className="num">{v.mixCookies || "—"}</td>
                 <td className="num">{v.cookies}</td>
                 <td className="num">{Math.ceil(v.cookies * 1.1)}</td>
               </tr>

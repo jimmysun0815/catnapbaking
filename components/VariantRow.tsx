@@ -5,7 +5,7 @@ import { useState } from "react";
 import { formatCents } from "@/lib/money";
 import { saleStatus } from "@/lib/pricing";
 import { fmtDateTime, toShopWall } from "@/lib/time";
-import type { Variant } from "@/lib/types";
+import type { Flavour, Variant } from "@/lib/types";
 import { DeleteButton } from "./DeleteButton";
 
 /** 表格列数。编辑表单要横跨整行 */
@@ -18,11 +18,13 @@ const toCents = (dollars: string) => Math.round(parseFloat(dollars) * 100);
  * 价格在界面上用「元」，存库用「分」，转换只在这一处做。
  */
 function VariantForm({
-  variant, productId, onDone, onCancel,
+  variant, productId, flavours, onDone, onCancel,
 }: {
   /** 有则编辑，无则新增 */
   variant?: Variant;
   productId?: string;
+  /** 口味库里上架的口味，每个可以单独定价 */
+  flavours: Flavour[];
   onDone: () => void;
   onCancel: () => void;
 }) {
@@ -35,6 +37,23 @@ function VariantForm({
   const [dollars, setDollars] = useState(variant ? (variant.price_cents / 100).toFixed(2) : "");
   const [active, setActive] = useState(variant?.active ?? true);
   const [sort, setSort] = useState(variant?.sort_order != null ? String(variant.sort_order) : "");
+
+  // ---- 按口味定价：留空 = 按常规价卖 ----
+  const initialFp = Object.fromEntries(flavours.map((f) => {
+    const c = variant?.flavour_prices?.[f.id];
+    return [f.id, c != null ? (c / 100).toFixed(2) : ""];
+  }));
+  const [fp, setFp] = useState<Record<string, string>>(initialFp);
+  /** 只把改了的口味发给后端 */
+  const fpChanges = () => {
+    const out: Record<string, number | null> = {};
+    for (const f of flavours) {
+      const now = fp[f.id]?.trim() ? toCents(fp[f.id]) : null;
+      const before = variant?.flavour_prices?.[f.id] ?? null;
+      if (now !== before) out[f.id] = now;
+    }
+    return out;
+  };
 
   // ---- 促销 ----
   const hadSale = variant?.sale_price_cents != null;
@@ -62,6 +81,10 @@ function VariantForm({
     const n = parseInt(count, 10);
     if (!Number.isInteger(n) || n < 1) { setMsg("每盒块数填写有误"); return; }
     if (saleOn && !saleValid) { setMsg("促销价要低于常规价，请检查促销的填写"); return; }
+    const flavourChanges = fpChanges();
+    if (Object.values(flavourChanges).some((c) => c != null && !(Number.isFinite(c) && c >= 0))) {
+      setMsg("口味价格填写有误"); return;
+    }
 
     const sale = saleOn
       ? { price_cents: saleCents, starts_at: saleStarts || null, ends_at: saleEnds || null }
@@ -79,6 +102,7 @@ function VariantForm({
           ...(sort.trim() ? { sort_order: parseInt(sort, 10) } : {}),
           // 新增时没开促销就不传；编辑时传 null 表示取消促销
           ...(variant || sale ? { sale } : {}),
+          ...(Object.keys(flavourChanges).length ? { flavour_prices: flavourChanges } : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -171,6 +195,25 @@ function VariantForm({
         </>
       )}
 
+      {flavours.length > 0 && (
+        <div style={{ gridColumn: "1 / -1" }}>
+          <p className="variant-hint" style={{ margin: "6px 0 10px" }}>
+            各口味的价格（加元）。留空 = 按上面的常规价卖。顾客看到的就是这个价，不会显示「加价」。
+            做促销或设批次价时，每个口味便宜同样多（比如常规价便宜 $6，抹茶也便宜 $6）。
+          </p>
+          <div className="variant-form" style={{ padding: 0, background: "none", border: 0 }}>
+            {flavours.map((f) => (
+              <label key={f.id}>
+                <span>{f.name_zh}{f.is_mix && !f.name_zh.includes("混") ? "（混装）" : ""}</span>
+                <input className="field" inputMode="decimal" value={fp[f.id] ?? ""}
+                  placeholder={dollars ? `${dollars}（常规价）` : "按常规价"}
+                  onChange={(e) => setFp((m) => ({ ...m, [f.id]: e.target.value.replace(/[^\d.]/g, "") }))} />
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="variant-actions">
         <button type="button" className="admin-btn" onClick={save} disabled={busy}>
           {busy ? "保存中…" : variant ? "保存" : "新增规格"}
@@ -188,8 +231,14 @@ function VariantForm({
 
 /** 一行规格，点「编辑」原地展开成表单 */
 export function VariantRow({
-  variant, actualCents,
-}: { variant: Variant; actualCents: number }) {
+  variant, actualCents, flavours, flavourActual = [],
+}: {
+  variant: Variant;
+  actualCents: number;
+  flavours: Flavour[];
+  /** 单独定了价的口味，顾客现在实际付多少（服务端按 lib/pricing.ts 算好） */
+  flavourActual?: { name: string; cents: number }[];
+}) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
 
@@ -197,7 +246,7 @@ export function VariantRow({
     return (
       <tr className="row-editing">
         <td colSpan={COLS}>
-          <VariantForm variant={variant}
+          <VariantForm variant={variant} flavours={flavours}
             onDone={() => { setEditing(false); router.refresh(); }}
             onCancel={() => setEditing(false)} />
         </td>
@@ -238,6 +287,9 @@ export function VariantRow({
       </td>
       <td className="num" style={differs ? { color: "#b65f3e" } : undefined}>
         {formatCents(actualCents)}{batchOverride && " ·批次价"}
+        {flavourActual.map((f) => (
+          <div key={f.name} style={{ color: "#826b5a", fontSize: 12 }}>{f.name} {formatCents(f.cents)}</div>
+        ))}
       </td>
       <td className="num">
         <button type="button" className="link-btn" onClick={() => setEditing(true)}>编辑</button>
@@ -247,7 +299,7 @@ export function VariantRow({
 }
 
 /** 表格最后一行：新增规格 */
-export function NewVariantRow({ productId }: { productId: string }) {
+export function NewVariantRow({ productId, flavours }: { productId: string; flavours: Flavour[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
@@ -263,7 +315,7 @@ export function NewVariantRow({ productId }: { productId: string }) {
   return (
     <tr className="row-editing">
       <td colSpan={COLS}>
-        <VariantForm productId={productId}
+        <VariantForm productId={productId} flavours={flavours}
           onDone={() => { setOpen(false); router.refresh(); }}
           onCancel={() => setOpen(false)} />
       </td>

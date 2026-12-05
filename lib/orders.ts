@@ -2,7 +2,7 @@ import { serviceClient } from "./supabase";
 import { effectivePrice } from "./data";
 import { sendReceipt } from "./email";
 import { stripe } from "./stripe";
-import type { Batch, Locale, Variant } from "./types";
+import type { Batch, Locale, MixPart, Variant } from "./types";
 import { readAttribution } from "./attribution-server";
 import { ITEMS_WITH_FLAVOUR } from "./order-label";
 import { shopParts } from "./time";
@@ -108,7 +108,7 @@ export function validateOrder(
 export async function createPendingOrder(args: {
   batch: Batch;
   slotId: string;
-  lines: { variant: Variant; quantity: number; flavourId: string | null }[];
+  lines: { variant: Variant; quantity: number; flavourId: string | null; mixSplit?: MixPart[] | null }[];
   contact: Contact;
   profileId?: string | null;
   channel?: "web" | "wechat" | "b2b" | "platform";
@@ -116,7 +116,7 @@ export async function createPendingOrder(args: {
   const { batch, slotId, lines, contact, profileId = null, channel = "web" } = args;
 
   // 单价永远由服务端算，不信任浏览器传来的金额
-  const subtotal = lines.reduce((sum, l) => sum + effectivePrice(batch, l.variant) * l.quantity, 0);
+  const subtotal = lines.reduce((sum, l) => sum + effectivePrice(batch, l.variant, l.flavourId) * l.quantity, 0);
   const prefix = orderNoPrefix(batch);
   const expiresAt = new Date(Date.now() + HOLD_MINUTES * 60_000);
 
@@ -169,10 +169,12 @@ export async function createPendingOrder(args: {
       variant_id: l.variant.id,
       flavour_id: l.flavourId,
       quantity: l.quantity,
-      unit_price_cents: effectivePrice(batch, l.variant),   // 价格快照
+      unit_price_cents: effectivePrice(batch, l.variant, l.flavourId),   // 价格快照
       variant_name_zh: l.variant.name_zh,
       variant_name_en: l.variant.name_en,
       cookie_count: l.variant.cookie_count,
+      // 只有混装才写这一列：迁移 015 之前没有它，普通订单照常能下
+      ...(l.mixSplit ? { mix_split: l.mixSplit } : {}),
     }))
   );
   if (itemErr) {

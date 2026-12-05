@@ -15,6 +15,8 @@ const Fields = {
   image_url: z.string().trim().max(600).nullable().optional(),
   active: z.boolean(),
   sort_order: z.number().int().min(0).max(9999).optional(),
+  /** 混装。不传就不动这一列：迁移 015 之前没有它，普通口味照常能存 */
+  is_mix: z.boolean().optional(),
 };
 
 const CreateBody = z.object(Fields);
@@ -24,6 +26,7 @@ const columns = (b: z.infer<typeof CreateBody>) => ({
   name_zh: b.name_zh, name_en: b.name_en,
   desc_zh: b.desc_zh || null, desc_en: b.desc_en || null,
   image_url: b.image_url || null, active: b.active,
+  ...(b.is_mix !== undefined ? { is_mix: b.is_mix } : {}),
 });
 
 export async function POST(req: Request) {

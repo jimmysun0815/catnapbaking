@@ -7,6 +7,7 @@ import { formatCents } from "@/lib/money";
 import { fmtDay, fmtTimeRange } from "@/lib/time";
 import type { PriceInfo } from "@/lib/pricing";
 import type { Batch, Flavour, Locale, Product } from "@/lib/types";
+import { lineKey, mixComponents, mixLabel, offeredFlavours, splitMix } from "@/lib/mix";
 
 type Props = {
   locale: Locale;
@@ -14,7 +15,7 @@ type Props = {
   /** 本期在售的全部商品。只有一个时不显示商品标题，和原来一样 */
   products: Product[];
   flavours: Flavour[];
-  /** 每个规格的实付价和划线原价，服务端按 lib/pricing.ts 算好传下来 */
+  /** 每一行（规格 + 口味，键见 lib/mix.ts 的 lineKey）的实付价和划线原价，服务端按 lib/pricing.ts 算好传下来 */
   pricing: Record<string, PriceInfo>;
   signedIn?: boolean;
   prefill?: { name: string; phone: string; email: string };
@@ -38,7 +39,6 @@ type Saved = {
  * 购物车里的一行 = 规格 + 口味。同一个规格可以按口味分别选数量
  * （一盒巧克力、一盒桂花是两行）。不分口味的商品口味段留空。
  */
-const lineKey = (variantId: string, flavourId = "") => `${variantId}|${flavourId}`;
 const parseKey = (key: string) => {
   const i = key.indexOf("|");
   return { variantId: key.slice(0, i), flavourId: key.slice(i + 1) };
@@ -55,12 +55,13 @@ export function OrderForm({
 }: Props) {
   const zh = locale === "zh";
   const router = useRouter();
-  const priceOf = (id: string, fallback: number) => pricing[id]?.price ?? fallback;
+  const infoOf = (key: string, fallback: number): PriceInfo =>
+    pricing[key] ?? { price: fallback, original: null, percentOff: 0 };
 
-  // 能选的口味 = 这一期批次勾选的口味。
-  // 批次一个都没勾（老批次、或者漏勾了）时退回到全部上架口味，不至于没法下单
-  const inBatch = flavours.filter((f) => batch.flavour_ids.includes(f.id));
-  const batchFlavours = inBatch.length ? inBatch : flavours;
+  // 能选的口味 = 这一期批次勾选的口味（规则见 lib/mix.ts，结账接口用同一份）。
+  // 混装排在里面时，一盒按其他口味平分
+  const batchFlavours = offeredFlavours(batch, flavours);
+  const components = mixComponents(batchFlavours);
   // 连口味库都是空的才退回到只选数量
   const byFlavour = batchFlavours.length > 0;
   // 所有能买的行
@@ -143,7 +144,7 @@ export function OrderForm({
   const remaining = Math.max(0, batch.capacity_boxes - batch.boxes_taken);
   const boxes = Object.values(qty).reduce((a, b) => a + b, 0);
   const subtotal = lines.reduce(
-    (sum, l) => sum + (qty[l.key] ?? 0) * priceOf(l.variant.id, l.variant.price_cents), 0
+    (sum, l) => sum + (qty[l.key] ?? 0) * infoOf(l.key, l.variant.price_cents).price, 0
   );
   const discount = couponState?.ok ? couponState.discount : 0;
   const total = Math.max(subtotal - discount, 0);
@@ -340,7 +341,12 @@ export function OrderForm({
                   </header>
                 )}
                 {p.variants.map((v) => {
-                  const info = pricing[v.id] ?? { price: v.price_cents, original: null, percentOff: 0 };
+                  // 各口味价格一样时，价格只在规格那一行写一次；不一样时每个口味各写各的，规格行写最低价「起」
+                  const rowKeys = byFlavour ? batchFlavours.map((f) => lineKey(v.id, f.id)) : [lineKey(v.id)];
+                  const rowInfos = rowKeys.map((k) => infoOf(k, v.price_cents));
+                  const uniform = rowInfos.every((r) =>
+                    r.price === rowInfos[0].price && r.original === rowInfos[0].original);
+                  const info = uniform ? rowInfos[0] : rowInfos.reduce((a, b) => (b.price < a.price ? b : a));
                   const vName = zh ? v.name_zh : v.name_en;
                   const stepper = (key: string, label: string) => {
                     const n = qty[key] ?? 0;
@@ -368,7 +374,7 @@ export function OrderForm({
                             {zh ? `每盒 ${v.cookie_count} 块` : `${v.cookie_count} cookies`}
                           </div>
                           {/* 促销：原价划线放在名称下面，手机上右侧只够放现价和加减号 */}
-                          {info.original != null && (
+                          {uniform && info.original != null && (
                             <div className="variant-sale">
                               <s>{formatCents(info.original, locale)}</s>
                               <b>{zh ? `省 ${info.percentOff}%` : `${info.percentOff}% off`}</b>
@@ -376,9 +382,9 @@ export function OrderForm({
                           )}
                         </div>
                         <div className="variant-controls">
-                          <span className={`variant-price ${info.original != null ? "is-sale" : ""}`}>
+                          <span className={`variant-price ${uniform && info.original != null ? "is-sale" : ""}`}>
                             {formatCents(info.price, locale)}
-                            {byFlavour && <small>{zh ? " / 盒" : " / box"}</small>}
+                            {byFlavour && <small>{uniform ? (zh ? " / 盒" : " / box") : (zh ? " 起" : " & up")}</small>}
                           </span>
                           {!byFlavour && stepper(lineKey(v.id), vName)}
                         </div>
@@ -389,14 +395,30 @@ export function OrderForm({
                         <div className="flavour-rows">
                           {batchFlavours.map((f) => {
                             const fName = zh ? f.name_zh : f.name_en;
+                            const key = lineKey(v.id, f.id);
+                            const fi = infoOf(key, v.price_cents);
                             return (
                               <div key={f.id} className="flavour-row">
                                 {f.image_url && (
                                   // eslint-disable-next-line @next/next/no-img-element
                                   <img src={f.image_url} alt="" className="flavour-dot" loading="lazy" />
                                 )}
-                                <span className="flavour-row-name">{fName}</span>
-                                {stepper(lineKey(v.id, f.id), `${vName} ${fName}`)}
+                                <span className="flavour-row-name">
+                                  {fName}
+                                  {/* 混装写清楚一盒里各几块 */}
+                                  {f.is_mix && (
+                                    <small className="flavour-row-sub">
+                                      {mixLabel(splitMix(v.cookie_count, components), locale)}
+                                    </small>
+                                  )}
+                                </span>
+                                {!uniform && (
+                                  <span className={`flavour-row-price ${fi.original != null ? "is-sale" : ""}`}>
+                                    {fi.original != null && <s>{formatCents(fi.original, locale)}</s>}
+                                    {formatCents(fi.price, locale)}
+                                  </span>
+                                )}
+                                {stepper(key, `${vName} ${fName}`)}
                               </div>
                             );
                           })}

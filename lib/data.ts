@@ -10,6 +10,20 @@ import { ITEMS_WITH_FLAVOUR } from "./order-label";
 
 export const usingDemoData = !isConfigured;
 
+/**
+ * 按口味定的价，variant_id -> { flavour_id -> price_cents }。
+ * 迁移 015 没执行时表不存在，查询出错就当没有，网站照旧按规格统一定价
+ */
+async function flavourPrices(db: NonNullable<ReturnType<typeof serviceClient>>) {
+  const { data, error } = await db.from("variant_flavour_prices").select("variant_id, flavour_id, price_cents");
+  const map = new Map<string, Record<string, number>>();
+  if (error || !data) return map;
+  for (const r of data) {
+    map.set(r.variant_id, { ...(map.get(r.variant_id) ?? {}), [r.flavour_id]: r.price_cents });
+  }
+  return map;
+}
+
 export async function getProducts(): Promise<Product[]> {
   const db = serviceClient();
   if (!db) return PRODUCTS;
@@ -19,11 +33,13 @@ export async function getProducts(): Promise<Product[]> {
   const { data: variants } = await db
     .from("variants").select("*").eq("active", true).order("sort_order");
   if (!products) return PRODUCTS;
+  const fp = await flavourPrices(db);
 
   // 一个规格都没上架的商品不给前台：顾客看得到却买不了
   return (products.map((p) => ({
     ...p,
-    variants: (variants ?? []).filter((v) => v.product_id === p.id) as Variant[],
+    variants: (variants ?? []).filter((v) => v.product_id === p.id)
+      .map((v) => ({ ...v, flavour_prices: fp.get(v.id) ?? {} })) as Variant[],
   })) as Product[]).filter((p) => p.variants.length > 0);
 }
 
@@ -135,9 +151,11 @@ export async function getProductsForAdmin(): Promise<Product[]> {
   const { data: variants } = await db
     .from("variants").select("*").order("sort_order");
   if (!products) return PRODUCTS;
+  const fp = await flavourPrices(db);
 
   return products.map((p) => ({
     ...p,
-    variants: (variants ?? []).filter((v) => v.product_id === p.id) as Variant[],
+    variants: (variants ?? []).filter((v) => v.product_id === p.id)
+      .map((v) => ({ ...v, flavour_prices: fp.get(v.id) ?? {} })) as Variant[],
   })) as Product[];
 }

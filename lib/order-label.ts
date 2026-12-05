@@ -1,16 +1,24 @@
+import { mixLabel } from "./mix";
+import type { MixPart } from "./types";
+
 /**
- * 订单里一行的叫法：「6 个装 · 桂花乌龙」。
+ * 订单里一行的叫法：「6 个装 · 桂花乌龙」。混装再写上配比：
+ * 「12 个礼盒 · 混装（经典巧克力曲奇 6 块 + 抹茶白巧 6 块）」。
  * 收据、成功页、后台订单、我的订单都用这一个，写法不会各处不一样。
  */
 type Labelled = {
   variant_name_zh: string; variant_name_en: string;
   flavours?: { name_zh: string; name_en: string } | null;
+  mix_split?: MixPart[] | null;
 };
 
 export function itemLabel(item: Labelled, locale: "zh" | "en" = "zh"): string {
   const zh = locale === "zh";
   const flavour = item.flavours ? (zh ? item.flavours.name_zh : item.flavours.name_en) : "";
-  return (zh ? item.variant_name_zh : item.variant_name_en) + (flavour ? ` · ${flavour}` : "");
+  const mix = item.mix_split?.length
+    ? (zh ? `（${mixLabel(item.mix_split, "zh")}）` : ` (${mixLabel(item.mix_split, "en")})`)
+    : "";
+  return (zh ? item.variant_name_zh : item.variant_name_en) + (flavour ? ` · ${flavour}` : "") + mix;
 }
 
 /** 查订单明细时统一用这段，把口味名一起带出来 */

@@ -20,6 +20,7 @@ function FlavourForm({
   const [descEn, setDescEn] = useState(flavour?.desc_en ?? "");
   const [image, setImage] = useState<string | null>(flavour?.image_url ?? null);
   const [active, setActive] = useState(flavour?.active ?? true);
+  const [isMix, setIsMix] = useState(flavour?.is_mix ?? false);
   const [sort, setSort] = useState(flavour?.sort_order != null ? String(flavour.sort_order) : "");
 
   async function save() {
@@ -34,6 +35,8 @@ function FlavourForm({
           name_zh: nameZh.trim(), name_en: nameEn.trim(),
           desc_zh: descZh.trim() || null, desc_en: descEn.trim() || null,
           image_url: image, active,
+          // 迁移 015 之前口味上没有 is_mix，没勾也没改过就不传，免得普通口味存不了
+          ...(isMix || flavour?.is_mix !== undefined ? { is_mix: isMix } : {}),
           ...(sort.trim() ? { sort_order: parseInt(sort, 10) } : {}),
         }),
       });
@@ -81,6 +84,10 @@ function FlavourForm({
         <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
         <span>上架中（下架后建批次时不能再选，已经选了它的批次前台也不再显示）</span>
       </label>
+      <label className="variant-check">
+        <input type="checkbox" checked={isMix} onChange={(e) => setIsMix(e.target.checked)} />
+        <span>这是混装：一盒里按这一期勾选的其他口味平分（两个口味就是一半一半）。批次里勾上它才会卖，其他口味少于两个时自动不显示</span>
+      </label>
 
       <div className="variant-actions">
         <button type="button" className="admin-btn" onClick={save} disabled={busy}>
@@ -119,6 +126,7 @@ function FlavourRow({ flavour }: { flavour: Flavour }) {
       </td>
       <td>
         {flavour.name_zh}
+        {flavour.is_mix && <span className="pill pill-quiet" style={{ marginLeft: 8 }}>混装</span>}
         <div style={{ color: "#826b5a", fontSize: 12 }}>{flavour.name_en}</div>
       </td>
       <td style={{ color: "#6c5042", fontSize: 12.5, maxWidth: 360 }}>{flavour.desc_zh || "—"}</td>

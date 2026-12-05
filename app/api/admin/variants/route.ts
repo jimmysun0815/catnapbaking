@@ -28,12 +28,62 @@ const Fields = {
   sort_order: z.number().int().min(0).max(9999).optional(),
   /** null = 取消促销；不传 = 不动促销 */
   sale: Sale.optional(),
+  /**
+   * 按口味定的常规价，只传改了的口味：数字 = 设这个价，null = 取消（回到规格常规价）。
+   * 不传 = 不动
+   */
+  flavour_prices: z.record(z.string().uuid(), z.number().int().min(0).max(1_000_000).nullable()).optional(),
 };
 
 const CreateBody = z.object({ product_id: z.string().uuid(), ...Fields });
 const UpdateBody = z.object({ id: z.string().uuid(), ...Fields });
 
 type SaleInput = z.infer<typeof Sale>;
+type Db = Extract<Awaited<ReturnType<typeof adminRequest>>, { db: unknown }>["db"];
+
+/**
+ * 写入按口味定的价，并各记一条审计。返回给人看的错误，没有错误返回 null。
+ * 迁移 015 没执行时表不存在，这里会报错，但规格本身已经存好了
+ */
+async function saveFlavourPrices(
+  db: Db, variantId: string, regularCents: number,
+  changes: Record<string, number | null>, before: Record<string, number>,
+): Promise<string | null> {
+  const ids = Object.keys(changes);
+  if (!ids.length) return null;
+
+  const set = ids.filter((id) => changes[id] != null)
+    .map((id) => ({ variant_id: variantId, flavour_id: id, price_cents: changes[id]!, updated_at: new Date().toISOString() }));
+  const clear = ids.filter((id) => changes[id] == null);
+
+  if (set.length) {
+    const { error } = await db.from("variant_flavour_prices").upsert(set);
+    if (error) return explainDbError(error.message);
+  }
+  if (clear.length) {
+    const { error } = await db.from("variant_flavour_prices")
+      .delete().eq("variant_id", variantId).in("flavour_id", clear);
+    if (error) return explainDbError(error.message);
+  }
+
+  const { data: names } = await db.from("flavours").select("id, name_zh").in("id", ids);
+  const user = await getSessionUser();
+  const audits = ids
+    .map((id) => ({
+      variant_id: variantId, kind: "flavour",
+      // 没有单独定价时，这个口味就是按规格常规价卖的
+      old_price_cents: before[id] ?? regularCents,
+      new_price_cents: changes[id] ?? regularCents,
+      changed_by: user?.id ?? null,
+      note: `口味：${names?.find((n) => n.id === id)?.name_zh ?? id}`,
+    }))
+    .filter((a) => a.old_price_cents !== a.new_price_cents);
+  if (audits.length) {
+    const { error } = await db.from("price_changes").insert(audits);
+    if (error) return `口味价格已生效，但审计记录写入失败：${explainDbError(error.message)}`;
+  }
+  return null;
+}
 
 /** 把促销输入变成三列的值，顺便校验。出错返回一句给人看的话 */
 function saleColumns(sale: SaleInput, regularCents: number):
@@ -89,7 +139,12 @@ export async function POST(req: Request) {
       cookie_count: b.cookie_count, price_cents: b.price_cents,
       active: b.active, sort_order: sortOrder, ...saleCols,
     }).select("id, sku").single();
-    if (!error) return NextResponse.json({ ok: true, id: data.id, sku: data.sku });
+    if (!error) {
+      const warn = b.flavour_prices
+        ? await saveFlavourPrices(db, data.id, b.price_cents, b.flavour_prices, {})
+        : null;
+      return NextResponse.json({ ok: true, id: data.id, sku: data.sku, ...(warn ? { warning: `规格已新增。${warn}` } : {}) });
+    }
     if (error.code !== "23505") return fail(explainDbError(error.message));
   }
   return fail("生成 SKU 失败，请换一个英文名再试");
@@ -123,6 +178,15 @@ export async function PATCH(req: Request) {
 
   const { error: updErr } = await db.from("variants").update(patch).eq("id", b.id);
   if (updErr) return fail(explainDbError(updErr.message));
+
+  // 按口味的价格
+  let flavourWarn: string | null = null;
+  if (b.flavour_prices) {
+    const { data: existing } = await db.from("variant_flavour_prices")
+      .select("flavour_id, price_cents").eq("variant_id", b.id);
+    const prev = Object.fromEntries((existing ?? []).map((r) => [r.flavour_id, r.price_cents]));
+    flavourWarn = await saveFlavourPrices(db, b.id, b.price_cents, b.flavour_prices, prev);
+  }
 
   // 审计：常规价和促销价分开记
   const audits: Record<string, unknown>[] = [];
@@ -160,6 +224,7 @@ export async function PATCH(req: Request) {
     }
   }
 
+  if (flavourWarn) return NextResponse.json({ ok: true, warning: `规格已保存。${flavourWarn}` });
   return NextResponse.json({ ok: true, audited: audits.length > 0 });
 }
 

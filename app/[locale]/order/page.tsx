@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getCurrentBatch, getFlavours, getProducts } from "@/lib/data";
 import { priceInfo } from "@/lib/pricing";
+import { lineKey, offeredFlavours } from "@/lib/mix";
 import { content } from "@/lib/content";
 import { Header, Footer } from "@/components/SiteChrome";
 import { getSessionUser } from "@/lib/supabase/server";
@@ -74,9 +75,14 @@ export default async function OrderPage({
   }
 
   const remaining = Math.max(0, batch.capacity_boxes - batch.boxes_taken);
-  // 价格在服务端按统一规则算好（批次价 > 促销价 > 常规价），表单只负责展示
+  // 价格在服务端按统一规则算好（批次价 > 促销价 > 常规价，口味另有价的按差额平移），
+  // 每个「规格 + 口味」一行，表单只负责展示
+  const offered = offeredFlavours(batch, flavours);
   const pricing = Object.fromEntries(
-    products.flatMap((p) => p.variants).map((v) => [v.id, priceInfo(batch, v)])
+    products.flatMap((p) => p.variants).flatMap((v) => [
+      [lineKey(v.id), priceInfo(batch, v)],
+      ...offered.map((f) => [lineKey(v.id, f.id), priceInfo(batch, v, f.id)]),
+    ])
   );
 
   return shell(

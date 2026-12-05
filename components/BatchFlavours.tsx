@@ -48,7 +48,7 @@ export function BatchFlavours({
             <button key={fl.id} type="button" disabled={busy}
               className={`pay-method chip-sm ${on ? "is-on" : ""}`} aria-pressed={on}
               onClick={() => { setMsg(null); setPicked((p) => on ? p.filter((x) => x !== fl.id) : [...p, fl.id]); }}>
-              {fl.name_zh}
+              {fl.name_zh}{fl.is_mix ? "（混装，按其他勾选口味平分）" : ""}
             </button>
           );
         })}
