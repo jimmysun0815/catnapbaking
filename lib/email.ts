@@ -8,6 +8,7 @@ import type { Locale } from "./types";
 import { ITEMS_WITH_FLAVOUR, itemLabel, shortOrderNo } from "./order-label";
 import { C, SANS, SERIF, button, emailLayout, esc, eyebrow, field, heading, panel, para } from "./email-layout";
 import { PICKUP_DETAIL } from "./pickup";
+import { CONTACT_EMAIL } from "./contact-email";
 
 /**
  * 邮件走 Resend。登录验证码不走这里，走 Supabase 的 SMTP（也已配成 Resend），
@@ -33,7 +34,8 @@ async function send(to: string, subject: string, html: string) {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { authorization: `Bearer ${RESEND_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ from: (await getSender()).from, to, subject, html }),
+    // 发件地址没有真邮箱，顾客点「回复」要寄到能收信的联系邮箱
+    body: JSON.stringify({ from: (await getSender()).from, reply_to: CONTACT_EMAIL, to, subject, html }),
   });
   if (!res.ok) throw new Error(`Resend ${res.status}：${(await res.text()).slice(0, 300)}`);
 }

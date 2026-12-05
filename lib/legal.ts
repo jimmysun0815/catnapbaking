@@ -5,6 +5,7 @@
  * 这是按我们实际的经营方式整理的通用文本，不是法律意见。
  */
 import type { Locale } from "./types";
+import { CONTACT_EMAIL } from "./contact-email";
 
 export const UPDATED: Record<Locale, string> = {
   zh: "2026 年 12 月 2 日",
@@ -15,7 +16,7 @@ export const COMPANY = {
   name: "Cat Nap Baking Ltd.",
   brand: { zh: "不太甜研究所", en: "Cat Nap Baking" },
   address: "7771 Westminster Hwy, Richmond, BC V6X 1A4, Canada",
-  email: "hello@catnapbaking.com",
+  email: CONTACT_EMAIL,
 };
 
 /** 一节：标题 + 若干段落；段落以「· 」开头的会排成列表 */

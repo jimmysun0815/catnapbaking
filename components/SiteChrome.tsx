@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ArrowUpRight, Menu, UserRound, X } from "lucide-react";
 import { BrandLockup } from "./BrandMark";
 import { content } from "@/lib/content";
+import { CONTACT_EMAIL } from "@/lib/contact-email";
 import type { Locale } from "@/lib/types";
 
 const ZH_NAV = [
@@ -136,7 +137,7 @@ export function Footer({ locale, isTeaser }: { locale: Locale; isTeaser: boolean
       <span>{t.footer.company} · {t.footer.location}</span>
       <Link href={`/${locale}/faq`}>{t.nav.faq}</Link>
       {!isTeaser && <Link href={`/${locale}/account`}>{t.nav.account}</Link>}
-      <a href="mailto:hello@catnapbaking.com">hello@catnapbaking.com</a>
+      <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
       <Link href={`/${locale}/privacy`}>{zh ? "隐私政策" : "Privacy"}</Link>
       <Link href={`/${locale}/terms`}>{zh ? "服务条款" : "Terms"}</Link>
       <span>{t.footer.nutritionNote}</span>

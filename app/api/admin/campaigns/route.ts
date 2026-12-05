@@ -5,6 +5,7 @@ import { isAdminRequest } from "@/lib/admin-guard";
 import { getSessionUser } from "@/lib/supabase/server";
 import { campaignHtml, marketingBlockers } from "@/lib/marketing";
 import { getSender } from "@/lib/sender";
+import { CONTACT_EMAIL } from "@/lib/contact-email";
 
 /**
  * 邮件群发。
@@ -31,7 +32,8 @@ async function sendOne(to: string, subject: string, html: string) {
       authorization: `Bearer ${process.env.RESEND_API_KEY}`,
       "content-type": "application/json",
     },
-    body: JSON.stringify({ from: (await getSender()).from, to, subject, html }),
+    // 发件地址没有真邮箱，顾客点「回复」要寄到能收信的联系邮箱
+    body: JSON.stringify({ from: (await getSender()).from, reply_to: CONTACT_EMAIL, to, subject, html }),
   });
   if (!res.ok) throw new Error(`Resend ${res.status}: ${(await res.text()).slice(0, 200)}`);
 }
