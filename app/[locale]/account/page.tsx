@@ -87,6 +87,12 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
                 <div className="history-date">
                   {fmtDateTime(o.created_at, locale)}
                 </div>
+                {/* e-Transfer 还没付：给个入口回到付款说明，金额和备注都在那 */}
+                {o.payment_method === "etransfer" && statusOf(o) === "pending" && (
+                  <Link href={`/${locale}/etransfer/${o.order_no}`} className="text-link" style={{ display: "inline-block", marginTop: 8 }}>
+                    {zh ? "查看转账金额和备注 →" : "See amount & message →"}
+                  </Link>
+                )}
               </div>
               <div className="history-amount">{formatCents(o.total_cents, locale)}</div>
             </article>

@@ -19,6 +19,8 @@ type Props = {
   /** 每一行（规格 + 口味，键见 lib/mix.ts 的 lineKey）的实付价和划线原价，服务端按 lib/pricing.ts 算好传下来 */
   pricing: Record<string, PriceInfo>;
   signedIn?: boolean;
+  /** 能不能选 Interac e-Transfer。adminOnly = 还没对外开放，只有管理员看得到（测试） */
+  etransfer?: { show: boolean; adminOnly: boolean };
   prefill?: { name: string; phone: string; email: string };
   /** 从支付页退回来时给顾客的一句交代 */
   notice?: string | null;
@@ -52,7 +54,7 @@ const emailOk = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 const phoneOk = (v: string) => v.replace(/\D/g, "").length >= 7;
 
 export function OrderForm({
-  locale, batch, products, flavours, pricing, t, signedIn = false, prefill, notice = null,
+  locale, batch, products, flavours, pricing, t, signedIn = false, prefill, notice = null, etransfer,
 }: Props) {
   const zh = locale === "zh";
   const router = useRouter();
@@ -81,6 +83,7 @@ export function OrderForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [coupon, setCoupon] = useState("");
+  const [payMethod, setPayMethod] = useState<"stripe" | "etransfer">("stripe");
   const [couponState, setCouponState] = useState<
     { ok: boolean; message: string; discount: number } | null
   >(null);
@@ -257,6 +260,7 @@ export function OrderForm({
           contact: { name: name.trim(), phone: phone.trim(), email: email.trim(), giftMessage: gift.trim() || null },
           couponCode: couponState?.ok ? coupon.trim() : null,
           items: cartItems(),
+          paymentMethod: etransfer?.show ? payMethod : "stripe",
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -593,6 +597,26 @@ export function OrderForm({
             </p>
           )}
 
+          {/* 付款方式。e-Transfer 没对外开放时只有管理员看得到 */}
+          {etransfer?.show && (
+            <fieldset className="pay-methods">
+              <legend>
+                {zh ? "付款方式" : "Payment"}
+                {etransfer.adminOnly && <span className="pay-admin-tag">{zh ? "仅管理员可见 · 测试中" : "Admin only · testing"}</span>}
+              </legend>
+              {([
+                ["stripe", zh ? "信用卡 / 支付宝" : "Card / Alipay", zh ? "跳转到安全结账页付款" : "Pay on the secure checkout page"],
+                ["etransfer", "Interac e-Transfer", zh ? "用网银转账，到账后自动确认" : "Bank transfer, confirmed automatically"],
+              ] as const).map(([value, label, sub]) => (
+                <label key={value} className={`pay-method ${payMethod === value ? "is-selected" : ""}`}>
+                  <input type="radio" name="pay" value={value} checked={payMethod === value}
+                    onChange={() => setPayMethod(value)} />
+                  <span><b>{label}</b><small>{sub}</small></span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+
           <button type="button" className={`summary-cta ${missing ? "is-waiting" : ""}`}
             onClick={onCta} disabled={busy}>
             {ctaLabel}
@@ -609,9 +633,13 @@ export function OrderForm({
           {error && <p className="alert" role="alert">{error}</p>}
 
           <p className="summary-note">
-            {zh
-              ? "结账页支持信用卡和支付宝。名额在结账时锁定 30 分钟，未付款自动释放。"
-              : "Card or Alipay at checkout. Your spot is held for 30 minutes."}
+            {etransfer?.show && payMethod === "etransfer"
+              ? (zh
+                  ? "下一步会告诉你转账金额和备注。名额保留 12 小时（不晚于截单），未付款自动释放。"
+                  : "Next you'll see the exact amount and message to send. Your spot is held for 12 hours (until the batch closes at the latest).")
+              : (zh
+                  ? "结账页支持信用卡和支付宝。名额在结账时锁定 30 分钟，未付款自动释放。"
+                  : "Card or Alipay at checkout. Your spot is held for 30 minutes.")}
             <br />{t.gstNote}
             <br />
             {/* 截单后不退、没来取货保留两天，这些规则在结账前要让顾客看得到 */}

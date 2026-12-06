@@ -1,6 +1,7 @@
 import { serviceClient } from "./supabase";
 import { effectivePrice } from "./data";
 import { sendReceipt } from "./email";
+import { notifyPaid } from "./notify";
 import { stripe } from "./stripe";
 import type { Batch, Locale, MixPart, Variant } from "./types";
 import { readAttribution } from "./attribution-server";
@@ -245,10 +246,12 @@ export async function markOrderPaid(args: {
    * 也要认这笔付款 —— 收了钱却没有订单，比多卖一盒严重得多。
    */
   moneyReceived?: boolean;
-}): Promise<{ ok: boolean; alreadyDone?: boolean }> {
+  /** 给店主的付款通知里附带的说明，比如「自动确认：金额 + 备注 001」和转账人 */
+  notice?: { note?: string; sender?: string | null };
+}): Promise<{ ok: boolean; alreadyDone?: boolean; orderId?: string; late?: boolean }> {
   const {
     orderNo, method, eventId, paymentRef = null, paymentIntentRef = null,
-    totalCents = null, feeCents = null, contact, locale = "zh", moneyReceived = false,
+    totalCents = null, feeCents = null, contact, locale = "zh", moneyReceived = false, notice,
   } = args;
 
   if (!(await claimEvent(eventId, "payment.succeeded"))) return { ok: true, alreadyDone: true };
@@ -275,12 +278,16 @@ export async function markOrderPaid(args: {
       .update(patch).eq("order_no", orderNo).eq("status", "pending").select("id");
     if (error) throw new Error(error.message);
 
+    let late = false;
     if (!data?.length && moneyReceived) {
       // 名额已释放但钱到账了：把单救回来，并在日志里留痕，店主需要知道这一单可能超出产能
       ({ data, error } = await db.from("orders")
         .update(patch).eq("order_no", orderNo).in("status", ["expired", "cancelled"]).select("id"));
       if (error) throw new Error(error.message);
-      if (data?.length) console.error("[orders] 已释放的订单收到了付款，已恢复为 paid，请核对产能", orderNo);
+      if (data?.length) {
+        late = true;
+        console.error("[orders] 已释放的订单收到了付款，已恢复为 paid，请核对产能", orderNo);
+      }
     }
     if (!data?.length) {
       if (moneyReceived) console.error("[orders] 收到付款但找不到可更新的订单", orderNo, eventId);
@@ -288,7 +295,9 @@ export async function markOrderPaid(args: {
     }
 
     await sendReceipt(data[0].id, locale).catch((e) => console.error("[receipt] failed", e));
-    return { ok: true };
+    // 店主的付款通知（Telegram / 邮件）。所有付款渠道都走这里，所以只在这一处发
+    await notifyPaid(data[0].id, { ...notice, late }).catch((e) => console.error("[notify] paid failed", e));
+    return { ok: true, orderId: data[0].id, late };
   } catch (e) {
     // 之前是先认领事件再干活：中途出错返回 500，Stripe 重推时却被幂等闸门当成
     // 「已处理」直接放过，这一单就永远停在 pending。失败了要把认领撤掉

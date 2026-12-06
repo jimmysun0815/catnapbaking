@@ -9,6 +9,7 @@ import { ITEMS_WITH_FLAVOUR, itemLabel, shortOrderNo } from "./order-label";
 import { C, SANS, SERIF, button, emailLayout, esc, eyebrow, field, heading, panel, para } from "./email-layout";
 import { PICKUP_DETAIL } from "./pickup";
 import { CONTACT_EMAIL } from "./contact-email";
+import { ETRANSFER_EMAIL, ETRANSFER_PAYEE, etransferMemo } from "./etransfer";
 
 /**
  * 邮件走 Resend。登录验证码不走这里，走 Supabase 的 SMTP（也已配成 Resend），
@@ -43,6 +44,8 @@ async function send(to: string, subject: string, html: string) {
 export type OrderRow = {
   id: string; order_no: string; contact_name: string; contact_email: string;
   subtotal_cents: number; total_cents: number; gift_message?: string | null;
+  /** e-Transfer 专属金额减掉的零头（迁移 016），和优惠券分开列 */
+  etransfer_cents_off?: number | null;
   order_items?: Array<{
     quantity: number; unit_price_cents: number; variant_name_zh: string; variant_name_en: string;
     flavours?: { name_zh: string; name_en: string } | null;
@@ -77,10 +80,14 @@ function itemsTable(order: OrderRow, locale: Locale): string {
 
   // 用了券要把折扣单列出来，否则明细加起来和合计对不上
   const off = Math.max(0, order.subtotal_cents - order.total_cents);
-  const discount = off > 0 ? `<tr>
-      <td style="${td};color:${C.clay}">${zh ? "优惠" : "Discount"}</td>
-      <td style="${td};color:${C.clay};text-align:right">−${formatCents(off, locale)}</td>
-    </tr>` : "";
+  const cents = Math.min(off, Math.max(0, Number(order.etransfer_cents_off ?? 0)));
+  const coupon = off - cents;
+  const row = (label: string, v: number) => `<tr>
+      <td style="${td};color:${C.clay}">${label}</td>
+      <td style="${td};color:${C.clay};text-align:right">−${formatCents(v, locale)}</td>
+    </tr>`;
+  const discount = (coupon > 0 ? row(zh ? "优惠" : "Discount", coupon) : "")
+    + (cents > 0 ? row(zh ? "e-Transfer 零头" : "e-Transfer cents", cents) : "");
 
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid ${C.cocoa};margin:22px 0 0">
     ${rows}${discount}
@@ -209,6 +216,51 @@ export function reminderEmail(order: OrderRow, locale: Locale, wechat: WeChatCon
   };
 }
 
+/** e-Transfer 付款说明：转多少、转到哪、备注写什么、什么时候之前 */
+export function etransferEmail(
+  order: OrderRow & { etransfer_amount_cents?: number | null; expires_at?: string | null },
+  locale: Locale,
+): BuiltEmail {
+  const zh = locale === "zh";
+  const amount = formatCents(order.etransfer_amount_cents ?? order.total_cents, locale);
+  const memo = etransferMemo(order.order_no);
+  const deadline = order.expires_at
+    ? new Date(order.expires_at).toLocaleString(zh ? "zh-CN" : "en-CA", {
+        timeZone: "America/Vancouver", month: zh ? "numeric" : "short", day: "numeric",
+        weekday: "short", hour: "numeric", minute: "2-digit",
+      })
+    : null;
+  const big = (v: string) => `<span style="font-family:${SERIF};font-size:22px;color:${C.cocoa};font-weight:700">${esc(v)}</span>`;
+  const body =
+    eyebrow(zh ? "等待付款 · Awaiting e-Transfer" : "Awaiting e-Transfer") +
+    heading(zh ? "订单已保留，请完成转账" : "Your order is held — please send the e-Transfer") +
+    para(zh
+      ? "用网银发一笔 Interac e-Transfer，金额和备注都按下面的写，几分钟内会自动确认，然后你会收到订单确认邮件。"
+      : "Send an Interac e-Transfer from your online banking. Use the exact amount and message below and it will be confirmed automatically within a few minutes — you'll get an order confirmation email.", { muted: true }) +
+    panel(
+      field(zh ? "转账金额（请转这个精确金额）" : "Amount (please send this exact amount)", big(amount)) +
+      field(zh ? "收款邮箱" : "Send to", big(ETRANSFER_EMAIL)) +
+      field(zh ? "备注 / Message（订单号后三位）" : "Message (last three digits of your order)", big(memo)) +
+      field(zh ? "收款人" : "Recipient", esc(ETRANSFER_PAYEE), !deadline) +
+      (deadline ? field(zh ? "请在这之前转账" : "Please send by", esc(deadline), true) : "")
+    ) +
+    para(zh
+      ? `金额带了几分钱的零头，是为了自动认出你的订单，比原价少几分，不会多收。超过时间没收到转账，名额会释放给其他人。`
+      : `The odd cents help us match your payment automatically — it's a few cents less than the list price, never more. If we haven't received it by the time above, the spot is released.`, { muted: true, size: 13 }) +
+    orderNumber(order, locale) +
+    itemsTable(order, locale) +
+    button(`${SITE_URL}/${locale}/etransfer/${order.order_no}`, zh ? "查看付款状态" : "Check payment status");
+
+  return {
+    subject: subject("请完成 e-Transfer 付款", "Please send your e-Transfer", order, locale),
+    html: emailLayout({
+      lang: locale,
+      preheader: zh ? `请转 ${amount} 到 ${ETRANSFER_EMAIL}，备注 ${memo}` : `Send ${amount} to ${ETRANSFER_EMAIL}, message ${memo}`,
+      body,
+    }),
+  };
+}
+
 export function testEmail(from: string): BuiltEmail {
   return {
     subject: "测试邮件 · 不太甜研究所",
@@ -265,6 +317,13 @@ export async function sendTestEmail(to: string): Promise<{ ok: true } | { ok: fa
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
+}
+
+export async function sendEtransferInstructions(orderId: string, locale: Locale = "zh") {
+  const order = await loadOrder(orderId);
+  if (!order?.contact_email) return;
+  const mail = etransferEmail(order, locale);
+  await send(order.contact_email, mail.subject, mail.html);
 }
 
 /**

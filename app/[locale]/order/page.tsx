@@ -11,6 +11,8 @@ import { OrderForm } from "@/components/OrderForm";
 import type { Locale } from "@/lib/types";
 import { getIsTeaser } from "@/lib/site-mode";
 import { cancelOpenOrdersFor } from "@/lib/orders";
+import { etransferVisibleTo } from "@/lib/etransfer-server";
+import { isConfigured } from "@/lib/supabase";
 
 // 实时库存，静态化会导致超卖
 export const dynamic = "force-dynamic";
@@ -42,8 +44,10 @@ export default async function OrderPage({
     }
   }
 
-  const [batch, products, flavours] = await Promise.all([
+  const [batch, products, flavours, etransfer] = await Promise.all([
     getCurrentBatch(), getProducts(), getFlavours(),
+    // 没对外开放时只有管理员看得到（测试用）；演示模式当作管理员
+    etransferVisibleTo(user?.isAdmin ?? !isConfigured),
   ]);
 
   const notice = cancelled || failed
@@ -111,6 +115,7 @@ export default async function OrderPage({
         flavours={flavours}
         pricing={pricing}
         signedIn={!!user}
+        etransfer={etransfer}
         notice={notice}
         prefill={{ name: user?.name ?? "", phone: user?.phone ?? "", email: user?.email ?? "" }}
         t={{

@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { getIsTeaser } from "@/lib/site-mode";
 import { normalizeSiteUrl } from "@/lib/site";
 import { z } from "zod";
@@ -14,6 +14,9 @@ import { isConfigured } from "@/lib/supabase";
 import { redeemCoupon, couponMessage } from "@/lib/coupons";
 import { mixComponents, mixLabel, offeredFlavours, splitMix } from "@/lib/mix";
 import type { MixPart } from "@/lib/types";
+import { etransferVisibleTo, setupEtransferOrder } from "@/lib/etransfer-server";
+import { sendEtransferInstructions } from "@/lib/email";
+import { notifyNewOrder } from "@/lib/notify";
 
 const Body = z.object({
   locale: z.enum(["zh", "en"]),
@@ -31,6 +34,8 @@ const Body = z.object({
     flavourId: z.string().nullable().optional(),
   })).min(1),
   couponCode: z.string().trim().min(1).max(40).optional().nullable(),
+  // stripe = 信用卡/支付宝（Stripe 结账页）；etransfer = Interac e-Transfer
+  paymentMethod: z.enum(["stripe", "etransfer"]).default("stripe"),
 });
 
 export async function POST(req: Request) {
@@ -44,13 +49,19 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
-  const { locale, batchId, slotId, items, contact, couponCode } = parsed.data;
+  const { locale, batchId, slotId, items, contact, couponCode, paymentMethod } = parsed.data;
 
   // 下单必须登录：收据、取货提醒和订单历史都要绑到账户上。
   // 还没接 Supabase 时（演示模式）跳过这一步，否则本地没法走流程。
   const user = await getSessionUser();
   if (isConfigured && !user) {
     return NextResponse.json({ error: "login required", loginRequired: true }, { status: 401 });
+  }
+
+  // e-Transfer 还没对外开放时只有管理员能用（测试）。前端不显示，这里也要拦住直接调接口的
+  if (paymentMethod === "etransfer") {
+    const access = await etransferVisibleTo(user?.isAdmin ?? !isConfigured);
+    if (!access.show) return NextResponse.json({ error: "payment method unavailable" }, { status: 403 });
   }
 
   // 先把这位顾客在本期还挂着的未付款单撤掉，再读库存。
@@ -139,6 +150,27 @@ export async function POST(req: Request) {
   }
   const payable = Math.max(subtotal - discount, 0);
 
+  // ---- Interac e-Transfer：定专属金额，发付款说明，跳到付款页 ----
+  if (paymentMethod === "etransfer") {
+    let et: Awaited<ReturnType<typeof setupEtransferOrder>>;
+    try {
+      et = await setupEtransferOrder({ orderId: orderId ?? "", payable, closesAt: batch!.closes_at, locale });
+    } catch (e) {
+      console.error("[checkout] e-Transfer 设置失败", orderNo, e);
+      await releaseOrderHold(orderNo, "cancelled").catch(() => {});
+      return NextResponse.json({ error: "payment unavailable" }, { status: 502 });
+    }
+    if (orderId) {
+      after(async () => {
+        await sendEtransferInstructions(orderId, locale).catch((e) => console.error("[etransfer] 说明邮件发送失败", e));
+        await notifyNewOrder(orderId, "etransfer");
+      });
+    }
+    return NextResponse.json({
+      url: `/${locale}/etransfer/${orderNo}`, subtotal, discount, total: et.amount,
+    });
+  }
+
   // ---- Stripe 未接入：进模拟支付页，走同一套状态流转 ----
   if (!stripeConfigured) {
     return NextResponse.json({
@@ -225,6 +257,14 @@ export async function POST(req: Request) {
       next_recheck_at: new Date(Date.now() + 60_000).toISOString(),
     }).eq("id", orderId);
     if (recheckErr) console.warn("[checkout] 没能安排定时对账（是否已执行 014？）", recheckErr.message);
+  }
+
+  if (orderId) {
+    after(async () => {
+      // 记下下单语言（迁移 016 之前没有这一列，失败就算了）
+      await db?.from("orders").update({ locale }).eq("id", orderId);
+      await notifyNewOrder(orderId, "stripe");
+    });
   }
 
   return NextResponse.json({

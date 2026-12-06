@@ -886,6 +886,58 @@ img { max-width: 100%; }
 .flavour-row-price.is-sale { color: #b65f3e; }
 .en-site .flavour-row-price.is-sale { color: #f2c879; }
 
+/* 后台 e-Transfer 对账 */
+.et-admin { display: grid; gap: 14px; margin-top: 22px; }
+.et-admin-settings { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.et-admin-card { background: #ece1ce; display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; }
+.et-admin-card h2 { font-size: 15px; margin: 0; }
+.et-admin-card .admin-sub { margin: 0; }
+.et-admin-card .admin-btn { align-self: flex-start; }
+.et-admin-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.et-admin-h { align-items: center; display: flex; font-size: 17px; gap: 10px; margin: 22px 0 0; }
+.et-sub { color: #8a6853; font-size: 11.5px; }
+.et-bad { color: #a8433a; }
+.et-row-actions { align-items: center; display: flex; gap: 8px; white-space: nowrap; }
+.et-chat-list { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.et-chat-list li { align-items: center; display: flex; font-size: 13px; justify-content: space-between; }
+.admin-btn.is-armed { background: #b65f3e; }
+
+/* e-Transfer 付款页 */
+.et-page { margin: 0 auto; max-width: 620px; padding: 40px 0 80px; }
+.et-page h1 { font-family: "Noto Serif SC", serif; font-size: clamp(28px, 5vw, 40px); letter-spacing: -.02em; line-height: 1.2; margin: 10px 0 14px; }
+.et-lede { color: #6c5042; font-size: 14.5px; line-height: 1.85; margin: 0 0 24px; }
+.et-card { background: #fbf6ec; border: 1px solid rgba(51,36,30,.14); display: grid; gap: 20px; padding: 24px; }
+.et-label { color: #8a6853; font-size: 12px; letter-spacing: .06em; margin-bottom: 6px; }
+.et-value-row { align-items: center; display: flex; gap: 12px; justify-content: space-between; }
+.et-value { font-family: "Noto Serif SC", serif; font-size: 26px; font-weight: 700; letter-spacing: .01em; overflow-wrap: anywhere; }
+.et-copy { align-items: center; background: #33241e; border: 0; color: #fbf6ec; cursor: pointer; display: flex; flex: none; font-size: 13px; gap: 5px; padding: 8px 12px; }
+.et-hint { color: #8a6853; font-size: 12.5px; line-height: 1.7; margin-top: 6px; }
+.et-deadline { border-top: 1px solid rgba(51,36,30,.12); color: #b65f3e; font-size: 13px; margin: 0; padding-top: 14px; }
+.et-waiting { align-items: center; color: #6c5042; display: flex; font-size: 14px; gap: 10px; margin: 22px 0 0; }
+.et-dot { animation: et-pulse 1.4s ease-in-out infinite; background: #e5bf70; border-radius: 50%; height: 9px; width: 9px; }
+@keyframes et-pulse { 50% { opacity: .3; } }
+.et-summary { border-top: 1px solid #33241e; margin-top: 34px; padding-top: 10px; }
+.et-line { display: flex; font-size: 14px; justify-content: space-between; padding: 7px 0; }
+.et-off { color: #b65f3e; }
+.et-total { border-top: 1px solid rgba(51,36,30,.15); font-weight: 600; margin-top: 4px; padding-top: 10px; }
+.et-pickup { color: #8a6853; font-size: 13px; margin-top: 8px; }
+@media (max-width: 560px) { .et-value { font-size: 21px; } .et-card { padding: 18px; } }
+@media (prefers-reduced-motion: reduce) { .et-dot { animation: none; } }
+
+/* 付款方式 */
+.pay-methods { border: 0; display: grid; gap: 8px; margin: 18px 0 4px; padding: 0; }
+.pay-methods legend { color: #8a6853; font-size: 11px; letter-spacing: .14em; margin-bottom: 8px; padding: 0; }
+.pay-admin-tag { background: #b65f3e; color: #fff6eb; font-size: 10px; letter-spacing: .04em; margin-left: 8px; padding: 2px 6px; }
+.pay-method { align-items: center; background: rgba(255,255,255,.45); border: 1px solid rgba(51,36,30,.18); cursor: pointer; display: flex; gap: 10px; padding: 10px 12px; }
+.pay-method.is-selected { border-color: #33241e; box-shadow: inset 0 0 0 1px #33241e; }
+.pay-method input { accent-color: #33241e; margin: 0; }
+.pay-method b { display: block; font-size: 14px; font-weight: 600; }
+.pay-method small { color: #8a6853; display: block; font-size: 12px; margin-top: 1px; }
+.en-site .pay-methods legend, .en-site .pay-method small { color: #b8b6bf; }
+.en-site .pay-method { background: rgba(243,238,223,.04); border-color: rgba(243,238,223,.2); }
+.en-site .pay-method.is-selected { border-color: #f2c879; box-shadow: inset 0 0 0 1px #f2c879; }
+.en-site .pay-method input { accent-color: #f2c879; }
+
 /* 选数量上方的免税提示 */
 .tax-free-note { align-items: baseline; background: rgba(229,191,112,.18); border-left: 2px solid #e5bf70; color: #5a4337; display: flex; font-size: 13px; gap: 10px; line-height: 1.7; margin: 0 0 18px; padding: 10px 14px; }
 .tax-free-note b { color: #33241e; flex: none; font-size: 12px; font-weight: 600; letter-spacing: .12em; }
