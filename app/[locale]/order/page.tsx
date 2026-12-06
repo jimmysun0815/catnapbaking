@@ -6,7 +6,7 @@ import { lineKey, offeredFlavours } from "@/lib/mix";
 import { content } from "@/lib/content";
 import { Header, Footer } from "@/components/SiteChrome";
 import { getSessionUser } from "@/lib/supabase/server";
-import { Countdown, CapacityMeter } from "@/components/BatchStatus";
+import { Countdown, PickupLine } from "@/components/BatchStatus";
 import { OrderForm } from "@/components/OrderForm";
 import type { Locale } from "@/lib/types";
 import { getIsTeaser } from "@/lib/site-mode";
@@ -74,7 +74,6 @@ export default async function OrderPage({
     );
   }
 
-  const remaining = Math.max(0, batch.capacity_boxes - batch.boxes_taken);
   // 价格在服务端按统一规则算好（批次价 > 促销价 > 常规价，口味另有价的按差额平移），
   // 每个「规格 + 口味」一行，表单只负责展示
   const offered = offeredFlavours(batch, flavours);
@@ -100,11 +99,7 @@ export default async function OrderPage({
         />
       </div>
 
-      <CapacityMeter
-        taken={batch.boxes_taken}
-        total={batch.capacity_boxes}
-        remaining={remaining}
-        remainingLabel={t.order.remaining}
+      <PickupLine
         pickupLabel={t.order.pickupAt}
         pickupValue={batch.pickup_address}
       />

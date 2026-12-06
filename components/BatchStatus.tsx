@@ -33,21 +33,15 @@ export function Countdown({
   );
 }
 
-/** 本期产能条 */
-export function CapacityMeter({
-  taken, total, remaining, remainingLabel, pickupLabel, pickupValue,
-}: {
-  taken: number; total: number; remaining: number;
-  remainingLabel: string; pickupLabel: string; pickupValue: string;
-}) {
-  const pct = Math.min(100, Math.round((taken / total) * 100));
+/**
+ * 下单页顶部的取货地点。
+ * 以前这里有一条产能进度条和「本期剩余 N / 总数」，现在不给顾客看余量，
+ * 超卖由加减号封顶和结账接口的校验兜住。
+ */
+export function PickupLine({ pickupLabel, pickupValue }: { pickupLabel: string; pickupValue: string }) {
   return (
     <div className="batch-meter">
-      <div className="meter-track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-        <div className="meter-fill" style={{ width: `${pct}%` }} />
-      </div>
       <div className="meter-legend">
-        <span>{remainingLabel} <b>{remaining}</b> / {total}</span>
         <span>{pickupLabel} {pickupValue}</span>
       </div>
     </div>

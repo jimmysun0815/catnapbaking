@@ -8,6 +8,7 @@ import { fmtDay, fmtTimeRange } from "@/lib/time";
 import type { PriceInfo } from "@/lib/pricing";
 import type { Batch, Flavour, Locale, Product } from "@/lib/types";
 import { lineKey, mixComponents, mixLabel, offeredFlavours, splitMix } from "@/lib/mix";
+import { FlavourDialog, type FlavourDetail } from "./FlavourDialog";
 
 type Props = {
   locale: Locale;
@@ -143,6 +144,24 @@ export function OrderForm({
 
   const remaining = Math.max(0, batch.capacity_boxes - batch.boxes_taken);
   const boxes = Object.values(qty).reduce((a, b) => a + b, 0);
+
+  // 点口味名字弹出的介绍框。只记住是哪一行，内容每次渲染现算，「已选几盒」才会跟着变
+  const [openLine, setOpenLine] = useState<{ key: string; variantId: string; flavourId: string } | null>(null);
+  const openDetail: FlavourDetail | null = (() => {
+    if (!openLine) return null;
+    const v = products.flatMap((p) => p.variants).find((x) => x.id === openLine.variantId);
+    const f = batchFlavours.find((x) => x.id === openLine.flavourId);
+    if (!v || !f) return null;
+    return {
+      flavour: f,
+      mixText: f.is_mix ? mixLabel(splitMix(v.cookie_count, components), locale) : null,
+      parts: f.is_mix ? components : [],
+      price: infoOf(openLine.key, v.price_cents),
+      variantName: zh ? v.name_zh : v.name_en,
+      inCart: qty[openLine.key] ?? 0,
+      canAdd: boxes < remaining,
+    };
+  })();
   const subtotal = lines.reduce(
     (sum, l) => sum + (qty[l.key] ?? 0) * infoOf(l.key, l.variant.price_cents).price, 0
   );
@@ -316,6 +335,9 @@ export function OrderForm({
 
   return (
     <>
+      <FlavourDialog locale={locale} detail={openDetail}
+        onClose={() => setOpenLine(null)}
+        onAdd={() => { if (openLine) bump(openLine.key, 1); setOpenLine(null); }} />
       {notice && <p className="notice-box" style={{ marginTop: 32 }} role="status">{notice}</p>}
 
       <div className="order-grid">
@@ -399,19 +421,25 @@ export function OrderForm({
                             const fi = infoOf(key, v.price_cents);
                             return (
                               <div key={f.id} className="flavour-row">
-                                {f.image_url && (
-                                  // eslint-disable-next-line @next/next/no-img-element
-                                  <img src={f.image_url} alt="" className="flavour-dot" loading="lazy" />
-                                )}
-                                <span className="flavour-row-name">
-                                  {fName}
-                                  {/* 混装写清楚一盒里各几块 */}
-                                  {f.is_mix && (
-                                    <small className="flavour-row-sub">
-                                      {mixLabel(splitMix(v.cookie_count, components), locale)}
-                                    </small>
+                                {/* 名字和小圆图都能点，弹出这个口味的大图和介绍 */}
+                                <button type="button" className="flavour-row-open"
+                                  onClick={() => setOpenLine({ key, variantId: v.id, flavourId: f.id })}
+                                  aria-haspopup="dialog"
+                                  aria-label={zh ? `看看${fName}的介绍` : `About ${fName}`}>
+                                  {f.image_url && (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={f.image_url} alt="" className="flavour-dot" loading="lazy" />
                                   )}
-                                </span>
+                                  <span className="flavour-row-name">
+                                    <span className="flavour-row-link">{fName}</span>
+                                  {/* 混装写清楚一盒里各几块 */}
+                                    {f.is_mix && (
+                                      <small className="flavour-row-sub">
+                                        {mixLabel(splitMix(v.cookie_count, components), locale)}
+                                      </small>
+                                    )}
+                                  </span>
+                                </button>
                                 {!uniform && (
                                   <span className={`flavour-row-price ${fi.original != null ? "is-sale" : ""}`}>
                                     {fi.original != null && <s>{formatCents(fi.original, locale)}</s>}
@@ -431,7 +459,7 @@ export function OrderForm({
             ))}
             {boxes >= remaining && boxes > 0 && !overCapacity && (
               <p className="summary-meta" style={{ marginTop: 12 }}>
-                {zh ? `本期只剩这 ${remaining} 盒了。` : `That's all ${remaining} left in this drop.`}
+                {zh ? "已经加到这一期能订的上限了。" : "That's the most we can bake for this drop."}
               </p>
             )}
           </div>
@@ -543,7 +571,7 @@ export function OrderForm({
             <strong>{formatCents(total, locale)}</strong>
           </div>
           <div className="summary-meta">
-            {zh ? `${boxes} 盒 · 本期剩余 ${remaining} 盒` : `${boxes} boxes · ${remaining} left this drop`}
+            {zh ? `${boxes} 盒` : `${boxes} ${boxes === 1 ? "box" : "boxes"}`}
           </div>
           {slot && (
             <div className="summary-meta">
@@ -553,7 +581,7 @@ export function OrderForm({
 
           {overCapacity && (
             <p className="alert">
-              {zh ? `本期只剩 ${remaining} 盒，请减少数量。` : `Only ${remaining} boxes left this drop.`}
+              {zh ? "这一期剩下的不够这么多盒了，请减少一点。" : "We can't bake quite that many this drop — please take a few less."}
             </p>
           )}
 
@@ -594,7 +622,7 @@ export function OrderForm({
             <strong>{formatCents(total, locale)}</strong>
             <span>
               {boxes === 0
-                ? (zh ? `本期剩余 ${remaining} 盒` : `${remaining} left this drop`)
+                ? (zh ? "还没选口味" : "Nothing picked yet")
                 : (zh ? `${boxes} 盒` : `${boxes} ${boxes === 1 ? "box" : "boxes"}`)
                   + (slot ? ` · ${fmtTimeRange(slot.starts_at, slot.ends_at, locale)}` : "")}
             </span>

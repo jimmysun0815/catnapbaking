@@ -886,6 +886,51 @@ img { max-width: 100%; }
 .flavour-row-price.is-sale { color: #b65f3e; }
 .en-site .flavour-row-price.is-sale { color: #f2c879; }
 
+/* 口味名字可以点：点开弹出大图和介绍 */
+.flavour-row-open { align-items: center; background: none; border: 0; color: inherit; cursor: pointer; display: flex; flex: 1; gap: 12px; min-width: 0; padding: 0; text-align: left; }
+.flavour-row-link { border-bottom: 1px dashed rgba(138,104,83,.55); padding-bottom: 1px; transition: border-color .15s, color .15s; }
+.flavour-row-link::after { color: #8a6853; content: "ⓘ"; font-size: 12px; margin-left: 5px; vertical-align: 1px; }
+.flavour-row-open:hover .flavour-row-link { border-bottom-color: #33241e; }
+.flavour-row-open:focus-visible { outline: 2px solid #e5bf70; outline-offset: 3px; }
+.en-site .flavour-row-link { border-bottom-color: rgba(243,238,223,.35); }
+.en-site .flavour-row-link::after { color: #b8b6bf; }
+.en-site .flavour-row-open:hover .flavour-row-link { border-bottom-color: #f3eedf; }
+
+/* 口味介绍弹窗 */
+.flavour-dialog { background: #fbf6ec; border: 0; color: #33241e; inset: 0; margin: auto; max-height: calc(100dvh - 32px); max-width: 440px; overflow: auto; padding: 0; width: calc(100vw - 32px); box-shadow: 0 30px 80px rgba(40,24,14,.35); }
+.flavour-dialog::backdrop { background: rgba(35,24,18,.55); backdrop-filter: blur(3px); }
+.flavour-dialog[open] { animation: flavour-dialog-in .22s ease-out; }
+@keyframes flavour-dialog-in { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+.flavour-dialog-body { position: relative; }
+.flavour-dialog-close { align-items: center; background: rgba(251,246,236,.9); border: 0; border-radius: 50%; color: #33241e; cursor: pointer; display: flex; height: 36px; justify-content: center; position: absolute; right: 12px; top: 12px; width: 36px; z-index: 1; }
+.flavour-dialog-img { aspect-ratio: 1 / 1; display: block; object-fit: cover; width: 100%; }
+.flavour-dialog-split { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.flavour-dialog-split img { height: 100%; object-fit: cover; width: 100%; }
+.flavour-dialog-text { padding: 22px 24px 6px; }
+.flavour-dialog-text h3 { font-family: "Noto Serif SC", serif; font-size: 24px; font-weight: 700; letter-spacing: -.01em; margin: 0; padding-right: 30px; }
+.flavour-dialog-mix { color: #8a6853; font-size: 13px; margin: 8px 0 0; }
+.flavour-dialog-desc { color: #5a4337; font-size: 14.5px; line-height: 1.8; margin: 12px 0 0; white-space: pre-line; }
+.flavour-dialog-desc.is-empty { color: #a08a7c; }
+.flavour-dialog-foot { align-items: center; display: flex; gap: 14px; justify-content: space-between; padding: 18px 24px 24px; }
+.flavour-dialog-price { align-items: baseline; display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.flavour-dialog-price b { font-family: "Noto Serif SC", serif; font-size: 22px; font-weight: 600; }
+.flavour-dialog-price b.is-sale { color: #b65f3e; }
+.flavour-dialog-price s { color: #8a6853; font-size: 13px; }
+.flavour-dialog-price small { color: #8a6853; flex-basis: 100%; font-size: 12px; }
+.flavour-dialog-add { align-items: center; background: #33241e; border: 0; color: #fbf6ec; cursor: pointer; display: flex; flex: none; flex-direction: column; font-size: 15px; font-weight: 500; gap: 2px; letter-spacing: .04em; padding: 12px 22px; }
+.flavour-dialog-add span { font-size: 11px; font-weight: 400; opacity: .75; }
+.flavour-dialog-add:disabled { cursor: not-allowed; opacity: .45; }
+.en-site .flavour-dialog { background: #1f2236; color: #f3eedf; box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+.en-site .flavour-dialog::backdrop { background: rgba(8,9,18,.7); }
+.en-site .flavour-dialog-close { background: rgba(31,34,54,.9); color: #f3eedf; }
+.en-site .flavour-dialog-text h3, .en-site .flavour-dialog-price b { font-family: "Space Grotesk", sans-serif; }
+.en-site .flavour-dialog-mix, .en-site .flavour-dialog-price s, .en-site .flavour-dialog-price small { color: #b8b6bf; }
+.en-site .flavour-dialog-desc { color: #d6d2c6; }
+.en-site .flavour-dialog-desc.is-empty { color: #8d8b96; }
+.en-site .flavour-dialog-price b.is-sale { color: #f2c879; }
+.en-site .flavour-dialog-add { background: #f2c879; color: #16182a; }
+@media (prefers-reduced-motion: reduce) { .flavour-dialog[open] { animation: none; } }
+
 /* 订单页：按批次分组，可折叠 */
 .order-group { border-top: 1px solid #33241e; margin-top: 30px; padding-bottom: 6px; }
 .order-group > summary { align-items: center; cursor: pointer; display: flex; flex-wrap: wrap; gap: 10px 14px; list-style: none; padding: 16px 0 12px; }

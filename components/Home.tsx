@@ -30,7 +30,7 @@ const COPY = {
     recipeLink: "了解我们的配方",
     proofRecipe: "独家配方",
     proofTexture: "外脆内软",
-    proofLeft: (n: number) => `本期剩余 ${n} 盒`,
+    proofOpen: "本期预订中",
     heroAlt: "掰开的巧克力豆曲奇，外缘脆、中心软",
     stickerSoon: <>即将<br />开张</>,
     stickerWeekly: <><span>每周</span><strong>1</strong><span>次烘焙</span></>,
@@ -49,9 +49,9 @@ const COPY = {
     pickupLabel: "自取",
     tbd: "开单后公布",
     thisBake: "本期",
-    left: (n: number) => `剩余 ${n} 盒`,
+    open: "开放预订中",
     full: "本期已满",
-    capacity: (n: number) => `共 ${n} 盒 · 售完即止`,
+    capacity: "限量烘焙 · 售完即止",
     b2bTitle: "企业礼盒定制",
     b2bNote: "10 盒以上单独安排生产",
     waitlistTitle: <>开业之时，<br /><em>第一时间通知您。</em></>,
@@ -69,7 +69,7 @@ const COPY = {
     recipeLink: "About our recipe",
     proofRecipe: "Our own recipe",
     proofTexture: "Crisp outside, soft inside",
-    proofLeft: (n: number) => `${n} boxes left this bake`,
+    proofOpen: "Taking orders this bake",
     heroAlt: "A chocolate chip cookie broken in half, crisp at the edge and soft in the middle",
     stickerSoon: <>Opening<br />soon</>,
     stickerWeekly: <><span>baked</span><strong>1×</strong><span>a week</span></>,
@@ -88,9 +88,9 @@ const COPY = {
     pickupLabel: "Pickup",
     tbd: "Announced when orders open",
     thisBake: "This bake",
-    left: (n: number) => `${n} boxes left`,
+    open: "Open for orders",
     full: "Sold out",
-    capacity: (n: number) => `${n} boxes total · until sold out`,
+    capacity: "Small batch · until sold out",
     b2bTitle: "Corporate gift boxes",
     b2bNote: "Dedicated bakes for 10+ boxes",
     waitlistTitle: <>When we open,<br /><em>you&apos;ll be the first to know.</em></>,
@@ -162,7 +162,7 @@ export async function Home({
               <span><Sparkles size={14} /> {c.proofRecipe}</span>
               <span><span className="tiny-divider" /> {c.proofTexture}</span>
               {!isTeaser && batch && open && (
-                <span><span className="tiny-divider" /> {c.proofLeft(remaining)}</span>
+                <span><span className="tiny-divider" /> {c.proofOpen}</span>
               )}
             </div>
           </div>
@@ -309,8 +309,8 @@ export async function Home({
             <div className="pickup-card">
               <Clock3 size={18} />
               <span>{c.thisBake}</span>
-              <strong>{open ? c.left(remaining) : c.full}</strong>
-              <small>{batch ? c.capacity(batch.capacity_boxes) : c.tbd}</small>
+              <strong>{open ? c.open : c.full}</strong>
+              <small>{batch ? c.capacity : c.tbd}</small>
             </div>
             <div className="pickup-card pickup-card-dark">
               <Star size={18} />
