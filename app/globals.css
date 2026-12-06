@@ -886,6 +886,12 @@ img { max-width: 100%; }
 .flavour-row-price.is-sale { color: #b65f3e; }
 .en-site .flavour-row-price.is-sale { color: #f2c879; }
 
+/* 选数量上方的免税提示 */
+.tax-free-note { align-items: baseline; background: rgba(229,191,112,.18); border-left: 2px solid #e5bf70; color: #5a4337; display: flex; font-size: 13px; gap: 10px; line-height: 1.7; margin: 0 0 18px; padding: 10px 14px; }
+.tax-free-note b { color: #33241e; flex: none; font-size: 12px; font-weight: 600; letter-spacing: .12em; }
+.en-site .tax-free-note { background: rgba(242,200,121,.1); border-left-color: #f2c879; color: #d6d2c6; }
+.en-site .tax-free-note b { color: #f2c879; }
+
 /* 口味名字可以点：点开弹出大图和介绍 */
 .flavour-row-open { align-items: center; background: none; border: 0; color: inherit; cursor: pointer; display: flex; flex: 1; gap: 12px; min-width: 0; padding: 0; text-align: left; }
 .flavour-row-link { border-bottom: 1px dashed rgba(138,104,83,.55); padding-bottom: 1px; transition: border-color .15s, color .15s; }
