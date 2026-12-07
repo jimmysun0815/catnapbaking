@@ -3,7 +3,7 @@ import { authorizeCron } from "@/lib/cron";
 import { expireOverdueEtransfers, syncEtransfers } from "@/lib/etransfer-server";
 
 /**
- * e-Transfer 定时任务。由 Supabase 的 pg_cron 每分钟调用（见迁移 016），
+ * e-Transfer 定时任务。由 Supabase 的 pg_cron 每 15 秒调用（见迁移 016、017），
  * 只在有 e-Transfer 单待付款、或最近 3 天有单过期时才会被叫醒。
  *
  *   1. 超过付款期限的单：释放名额、退券、通知店主

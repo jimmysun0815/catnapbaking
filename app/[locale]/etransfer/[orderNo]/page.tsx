@@ -74,7 +74,7 @@ export default async function EtransferPage({
 
   return (
     <PageShell locale={locale}>
-      {!lapsed && <EtransferWatch />}
+      {!lapsed && <EtransferWatch orderNo={order.order_no} />}
       <div className="et-page">
         <div className="section-index">{zh ? "订单" : "order"} {shortOrderNo(order.order_no)}</div>
         {lapsed ? (

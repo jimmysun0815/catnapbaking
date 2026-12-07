@@ -45,7 +45,7 @@ export default async function EtransferAdminPage() {
           <div className="section-index">e-transfer</div>
           <h1>e-Transfer 对账</h1>
           <p className="admin-sub">
-            网站每分钟读一次 info@ 收到的 Interac 到账通知。金额和备注里的订单号都对上的自动确认，其余的在这里处理。
+            网站每 15 秒读一次 info@ 收到的 Interac 到账通知（顾客开着付款页时每 10 秒）。金额和备注里的订单号都对上的自动确认，其余的在这里处理。
           </p>
         </div>
       </div>
