@@ -1,4 +1,4 @@
-import { fmtDay } from "./time";
+import { fmtDay, fmtSlot, shopParts } from "./time";
 import type { Locale } from "./types";
 
 /**
@@ -26,11 +26,17 @@ export const PICKUP_DETAIL = {
   ],
 };
 
-// ---------------------------------------------------------------- 取货日期的显示
+// ---------------------------------------------------------------- 取货时间的显示
 //
-// 取货按天选：周五、周六、周日每天一个选项，再加一个「之后联系约时间」。
-// 具体几点不在网站上定，都在微信里约。时段里存的钟点只用来排序和发提醒，
-// 网站和邮件上都不出现。
+// 周五：后台设的时段照常显示钟点（如 17:00–17:30）。
+// 周六、周日：每天一个时段，只写日期，具体几点微信约。时段里存的钟点只用来排序和发提醒。
+// 另外永远有一个「之后联系约时间」（不占时段）。
+
+/** 周六、周日的时段不给顾客看钟点，具体时间微信约 */
+export function isWeChatDay(startsAt: string): boolean {
+  const wd = shopParts(startsAt).weekday;
+  return wd === 0 || wd === 6;
+}
 
 /** 下单页「之后再约」那一项的值。存进数据库是 slot_id = null */
 export const PICKUP_LATER = "later";
@@ -41,7 +47,7 @@ export const PICKUP_EARLIEST = {
   en: "Pickup is no earlier than Friday 5 PM",
 };
 
-/** 每个取货日下面那一行 */
+/** 周末取货日下面那一行 */
 export const PICKUP_TIME_BY_WECHAT = {
   zh: "具体时间微信联系",
   en: "Exact time arranged on WeChat",
@@ -52,11 +58,12 @@ export const PICKUP_LATER_LABEL = {
   en: "Arrange a pickup time later",
 };
 
-/** 订单上的取货时间，给顾客看的：只写哪一天，不写钟点 */
+/** 订单上的取货时间，给顾客看的。周五写钟点，周末只写日期，没选的写「之后联系」 */
 export function fmtPickup(
-  slot: { starts_at: string } | null | undefined, locale: Locale
+  slot: { starts_at: string; ends_at: string } | null | undefined, locale: Locale
 ): string {
   const zh = locale === "zh";
   if (!slot) return zh ? `${PICKUP_LATER_LABEL.zh}（微信联系）` : `${PICKUP_LATER_LABEL.en} (via WeChat)`;
+  if (!isWeChatDay(slot.starts_at)) return fmtSlot(slot.starts_at, slot.ends_at, locale);
   return `${fmtDay(slot.starts_at, locale)} · ${zh ? PICKUP_TIME_BY_WECHAT.zh : PICKUP_TIME_BY_WECHAT.en}`;
 }

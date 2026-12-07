@@ -1,5 +1,5 @@
 import type { Batch, Flavour, Order, Product } from "./types";
-import { shopDateKey, shopWallToDate } from "./time";
+import { shopDateKey, shopParts, shopWallToDate } from "./time";
 
 /**
  * 演示数据。没有配置 Supabase 时整站跑在这份数据上，
@@ -10,6 +10,9 @@ import { shopDateKey, shopWallToDate } from "./time";
 function at(dayOffset: number, hour: number, minute = 0): string {
   return shopWallToDate(shopDateKey(new Date()), dayOffset * 1440 + hour * 60 + minute).toISOString();
 }
+
+/** 离今天最近的下一个周五（今天是周五就算下周五），演示的取货日从这天起 */
+const FRI = ((5 - shopParts(new Date()).weekday + 7) % 7) || 7;
 
 export const FLAVOURS: Flavour[] = [
   {
@@ -94,10 +97,12 @@ export const BATCHES: Batch[] = [
     pickup_note_zh: "取货时请报订单号。请在五天之内享用。",
     pickup_note_en: "Give your order number at pickup. Best enjoyed within 5 days.",
     slots: [
-      // 取货按天：第一天 17:00 起，之后两天整天
-      { id: "s-1", starts_at: at(2, 17), ends_at: at(2, 21), max_orders: 12, orders_taken: 12 },
-      { id: "s-2", starts_at: at(3, 10), ends_at: at(3, 21), max_orders: 40, orders_taken: 7 },
-      { id: "s-3", starts_at: at(4, 10), ends_at: at(4, 21), max_orders: 40, orders_taken: 3 },
+      // 周五按钟点分段，周六周日各一整天（顾客那边写「具体时间微信联系」）
+      { id: "s-1", starts_at: at(FRI, 18), ends_at: at(FRI, 19), max_orders: 12, orders_taken: 12 },
+      { id: "s-2", starts_at: at(FRI, 19), ends_at: at(FRI, 20), max_orders: 12, orders_taken: 7 },
+      { id: "s-3", starts_at: at(FRI, 20), ends_at: at(FRI, 21), max_orders: 12, orders_taken: 3 },
+      { id: "s-4", starts_at: at(FRI + 1, 10), ends_at: at(FRI + 1, 21), max_orders: 40, orders_taken: 0 },
+      { id: "s-5", starts_at: at(FRI + 2, 10), ends_at: at(FRI + 2, 21), max_orders: 40, orders_taken: 0 },
     ],
     flavour_ids: ["f-classic", "f-matcha", "f-mix"],
     prices: {},

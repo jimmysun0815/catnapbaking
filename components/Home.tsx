@@ -10,8 +10,8 @@ import { CatMarkLarge } from "@/components/BrandMark";
 import { Waitlist } from "@/components/Waitlist";
 import { getIsTeaser } from "@/lib/site-mode";
 import type { Batch, Flavour, Locale, Product } from "@/lib/types";
-import { fmtDay } from "@/lib/time";
-import { PICKUP_TIME_BY_WECHAT } from "@/lib/pickup";
+import { fmtSlot } from "@/lib/time";
+import { isWeChatDay } from "@/lib/pickup";
 
 /**
  * 首页 = 安静的茶室编辑感。中英文共用同一套版式，英文是中文的直译。
@@ -127,11 +127,14 @@ export async function Home({
   const shown = inBatch.length ? inBatch : flavours;
   const firstSlot = batch?.slots[0];
 
-  // 只写取货的那几天，不写钟点：具体时间微信约
-  const lastSlot = batch?.slots[batch.slots.length - 1];
-  const slotWindow = firstSlot && lastSlot
-    ? [...new Set([fmtDay(firstSlot.starts_at, locale), fmtDay(lastSlot.starts_at, locale)])].join(" – ")
-      + (zh ? ` · ${PICKUP_TIME_BY_WECHAT.zh}` : ` · ${PICKUP_TIME_BY_WECHAT.en}`)
+  // 周五写后台设的钟点范围；周末的时段只说「周六、周日具体时间微信联系」
+  const timed = batch?.slots.filter((s) => !isWeChatDay(s.starts_at)) ?? [];
+  const hasWeekend = !!batch?.slots.some((s) => isWeChatDay(s.starts_at));
+  const timedText = timed.length
+    ? fmtSlot(timed[0].starts_at, timed[timed.length - 1].ends_at, locale) : "";
+  const weekendText = hasWeekend ? (zh ? "周六、周日具体时间微信联系" : "Sat & Sun: time arranged on WeChat") : "";
+  const slotWindow = firstSlot
+    ? [timedText, weekendText].filter(Boolean).join(zh ? "；" : " · ")
     : c.tbd;
 
   return (

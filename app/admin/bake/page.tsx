@@ -1,6 +1,7 @@
 import { getCurrentBatch, getOrders } from "@/lib/data";
 import { requireAdmin } from "@/lib/admin-guard";
-import { fmtDay } from "@/lib/time";
+import { fmtDay, fmtSlot } from "@/lib/time";
+import { isWeChatDay } from "@/lib/pickup";
 import { itemLabel } from "@/lib/order-label";
 
 export const dynamic = "force-dynamic";
@@ -149,12 +150,14 @@ export default async function BakeSheet() {
       </section>
 
       <section style={{ marginTop: 46, maxWidth: 460 }}>
-        <h2>取货日分布</h2>
+        <h2>取货时段分布</h2>
         <table className="admin-table" style={{ marginTop: 16 }}>
           <tbody>
             {batch.slots.map((s) => (
               <tr key={s.id}>
-                <td>{fmtDay(s.starts_at, "zh")}</td>
+                <td>{isWeChatDay(s.starts_at)
+                  ? `${fmtDay(s.starts_at, "zh")}（微信约时间）`
+                  : fmtSlot(s.starts_at, s.ends_at, "zh")}</td>
                 <td className="num">{bySlot.get(s.id) ?? 0} 单</td>
               </tr>
             ))}

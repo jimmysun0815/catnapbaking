@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
 import { formatCents } from "@/lib/money";
-import { fmtDay } from "@/lib/time";
+import { fmtDay, fmtTimeRange } from "@/lib/time";
 import {
-  PICKUP_EARLIEST, PICKUP_LATER, PICKUP_LATER_LABEL, PICKUP_TIME_BY_WECHAT, fmtPickup,
+  PICKUP_EARLIEST, PICKUP_LATER, PICKUP_LATER_LABEL, PICKUP_TIME_BY_WECHAT, fmtPickup, isWeChatDay,
 } from "@/lib/pickup";
 import type { PriceInfo } from "@/lib/pricing";
 import type { Batch, Flavour, Locale, Product } from "@/lib/types";
@@ -484,7 +484,7 @@ export function OrderForm({
             <p className="summary-meta" style={{ margin: "0 0 12px" }}>
               {zh ? `${PICKUP_EARLIEST.zh}。` : `${PICKUP_EARLIEST.en}.`}
             </p>
-            {/* 每天一个选项，不写钟点：具体几点在微信里约 */}
+            {/* 周五按后台设的时段显示钟点；周六周日每天一个选项，具体几点微信约 */}
             <div className="slot-grid">
               {batch.slots.map((s) => {
                 const full = s.orders_taken >= s.max_orders;
@@ -496,7 +496,11 @@ export function OrderForm({
                       checked={selected} onChange={() => { setSlotId(s.id); setError(null); }}
                       className="slot-input" />
                     <span className="slot-day">{fmtDay(s.starts_at, locale)}</span>
-                    <span className="slot-time">{zh ? PICKUP_TIME_BY_WECHAT.zh : PICKUP_TIME_BY_WECHAT.en}</span>
+                    <span className="slot-time">
+                      {isWeChatDay(s.starts_at)
+                        ? (zh ? PICKUP_TIME_BY_WECHAT.zh : PICKUP_TIME_BY_WECHAT.en)
+                        : fmtTimeRange(s.starts_at, s.ends_at, locale)}
+                    </span>
                     {/* 不显示还剩几个位置，只在约满时标出来 */}
                     {full && <span className="slot-left">{t.slotFull}</span>}
                   </label>
@@ -650,7 +654,9 @@ export function OrderForm({
               {boxes === 0
                 ? (zh ? "还没选口味" : "Nothing picked yet")
                 : (zh ? `${boxes} 盒` : `${boxes} ${boxes === 1 ? "box" : "boxes"}`)
-                  + (slot ? ` · ${fmtDay(slot.starts_at, locale)}` : later ? (zh ? " · 之后约时间" : " · time TBD") : "")}
+                  + (slot
+                    ? ` · ${isWeChatDay(slot.starts_at) ? fmtDay(slot.starts_at, locale) : fmtTimeRange(slot.starts_at, slot.ends_at, locale)}`
+                    : later ? (zh ? " · 之后约时间" : " · time TBD") : "")}
             </span>
           </div>
           <button type="button" className={`checkout-bar-cta ${missing ? "is-waiting" : ""}`}
