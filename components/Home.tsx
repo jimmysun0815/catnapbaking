@@ -12,6 +12,8 @@ import { getIsTeaser } from "@/lib/site-mode";
 import type { Batch, Flavour, Locale, Product } from "@/lib/types";
 import { fmtSlot } from "@/lib/time";
 import { isWeChatDay } from "@/lib/pickup";
+import { getWeChatContact } from "@/lib/contact";
+import { WeChatCard } from "@/components/WeChatCard";
 
 /**
  * 首页 = 安静的茶室编辑感。中英文共用同一套版式，英文是中文的直译。
@@ -114,7 +116,7 @@ function fromPrice(batch: Batch, variant: Product["variants"][number], flavours:
 export async function Home({
   locale, batch, product, flavours, user = null,
 }: { locale: Locale; batch: Batch | null; product: Product; flavours: Flavour[]; user?: NavUser }) {
-  const isTeaser = await getIsTeaser();
+  const [isTeaser, wechat] = await Promise.all([getIsTeaser(), getWeChatContact()]);
   const zh = locale === "zh";
   const t = content(locale);
   const c = COPY[locale];
@@ -336,6 +338,22 @@ export async function Home({
           <h2>{c.waitlistTitle}</h2>
           <p className="waitlist-lede">{c.waitlistLede}</p>
           <Waitlist locale={locale} source={`home-${locale}`} />
+        </section>
+        )}
+
+        {/* ---------------------------------------------------- 最后：加微信（后台没填微信号和二维码时不出现） */}
+        {(wechat.wechatId || wechat.wechatQrUrl) && (
+        <section className="zh-wechat section-pad" id="wechat">
+          <div className="wechat-copy">
+            <div className="section-index">{isTeaser ? "04" : "05"} <span>/</span> say hi</div>
+            <h2>{zh ? <>加个微信，<em>慢慢聊</em></> : <>Say hi on <em>WeChat</em></>}</h2>
+            <p>
+              {zh
+                ? "取货时间、企业礼盒、不知道选哪个口味，都可以来微信找我们～ 我们一般当天就会回你。"
+                : "Pickup times, gift boxes for your team, or just which flavour to try — message us on WeChat. We usually reply the same day."}
+            </p>
+          </div>
+          <WeChatCard wechatId={wechat.wechatId} qrUrl={wechat.wechatQrUrl} locale={locale} bare />
         </section>
         )}
       </main>

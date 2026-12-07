@@ -12,8 +12,12 @@ import type { Locale } from "@/lib/types";
  *   电脑：用手机扫屏幕上的二维码
  */
 export function WeChatCard({
-  wechatId, qrUrl, locale,
-}: { wechatId: string | null; qrUrl: string | null; locale: Locale }) {
+  wechatId, qrUrl, locale, bare = false,
+}: {
+  wechatId: string | null; qrUrl: string | null; locale: Locale;
+  /** 首页用：标题和说明由外面的区块写，卡片只放微信号和二维码 */
+  bare?: boolean;
+}) {
   const zh = locale === "zh";
   // 先按电脑渲染，挂载后再判断设备，服务端和浏览器首屏才一致
   const [env, setEnv] = useState<"desktop" | "mobile" | "wechat">("desktop");
@@ -45,13 +49,15 @@ export function WeChatCard({
   }
 
   return (
-    <section className="wechat-card">
-      <h2>{zh ? "添加不太甜研究所的微信" : "Add Cat Nap Baking on WeChat"}</h2>
-      <p>
-        {zh
-          ? "如需调整取货时间或咨询订单，可通过微信与我们联系。"
-          : "For pickup changes or questions about your order, reach us on WeChat."}
-      </p>
+    <section className={`wechat-card ${bare ? "wechat-card-bare" : ""}`}>
+      {!bare && <h2>{zh ? "添加不太甜研究所的微信" : "Add Cat Nap Baking on WeChat"}</h2>}
+      {!bare && (
+        <p>
+          {zh
+            ? "如需调整取货时间或咨询订单，可通过微信与我们联系。"
+            : "For pickup changes or questions about your order, reach us on WeChat."}
+        </p>
+      )}
 
       {/* 微信号放上面：手机上最常用的是复制微信号去搜，二维码作为补充 */}
       {wechatId && (
