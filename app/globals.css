@@ -1024,3 +1024,11 @@ img { max-width: 100%; }
 .image-thumb-sm { height: 48px; width: 48px; }
 .image-thumb-contain { height: auto; max-height: 160px; object-fit: contain; width: auto; max-width: 160px; }
 .image-thumb-empty { align-items: center; color: #8a6853; display: flex; font-size: 10px; justify-content: center; letter-spacing: .1em; }
+
+/* 后台：未成交订单收起 */
+.order-subgroup { margin-top: 18px; }
+.order-subgroup > summary { color: #826b5a; cursor: pointer; font-size: 13px; list-style: none; padding: 8px 0; }
+.order-subgroup > summary::-webkit-details-marker { display: none; }
+.order-subgroup > summary::before { content: "▸"; display: inline-block; margin-right: 8px; width: 10px; }
+.order-subgroup[open] > summary::before { content: "▾"; }
+.order-subgroup .table-scroll { opacity: .78; }

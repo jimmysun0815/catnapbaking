@@ -30,6 +30,51 @@ const SOLD = ["paid", "packed", "picked_up", "no_show"];
 
 type BatchInfo = { id: string; name_zh: string; status: string; opens_at: string; closes_at: string };
 
+type AdminOrder = Awaited<ReturnType<typeof getOrders>>[number];
+
+function OrderTable({ list }: { list: AdminOrder[] }) {
+  return (
+    <div className="table-scroll" style={{ marginTop: 4 }}>
+      <table className="admin-table" style={{ minWidth: 900 }}>
+        <thead>
+          <tr>
+            <th>订单号</th><th>顾客</th><th>明细</th><th>渠道</th><th>支付</th><th>状态</th><th>取货</th><th className="num">金额</th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((o) => {
+            const s = STATUS[o.status] ?? { label: o.status, cls: "pill-quiet" };
+            return (
+              <tr key={o.id}>
+                <td>
+                  <div style={{ fontSize: 15, fontWeight: 600 }}>{shortOrderNo(o.order_no)}</div>
+                  <div style={{ color: "#a89684", fontSize: 10.5 }}>{o.order_no}</div>
+                </td>
+                <td>
+                  <div>{o.contact_name}</div>
+                  <div style={{ color: "#826b5a", fontSize: 11 }}>{o.contact_phone}</div>
+                </td>
+                <td style={{ color: "#6c5042" }}>
+                  {o.items.map((i, n) => <div key={n}>{itemLabel(i)} × {i.quantity}</div>)}
+                  {o.gift_message && <div style={{ color: "#b65f3e", fontSize: 11, marginTop: 4 }}>礼品留言：{o.gift_message}</div>}
+                </td>
+                <td style={{ color: "#826b5a" }}>{CHANNEL[o.channel] ?? o.channel}</td>
+                <td style={{ color: "#826b5a" }}>{o.payment_method ? METHOD[o.payment_method] ?? o.payment_method : "—"}</td>
+                <td><span className={`pill ${s.cls}`}>{s.label}</span></td>
+                <td>
+                  <OrderFulfilment id={o.id} status={o.status}
+                    pickedUpAt={o.picked_up_at ?? null} note={o.admin_note ?? null} />
+                </td>
+                <td className="num">{formatCents(o.total_cents)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default async function OrdersAdmin() {
   await requireAdmin();
   const db = serviceClient();
@@ -55,7 +100,7 @@ export default async function OrdersAdmin() {
           <div className="section-index">orders</div>
           <h1>订单</h1>
           <p className="admin-sub">
-            按批次分组。正在进行的批次（开放中、已截单待取货）默认展开，已完成和已取消的收起，点标题可以展开。
+            按批次分组。正在进行的批次（开放中、已截单待取货）默认展开，已完成和已取消的收起。每批只列付款成功的单，没付成的收在下面「未成交」里，点开能看。
           </p>
         </div>
         <span className="admin-sub">共 {orders.length} 单</span>
@@ -65,6 +110,7 @@ export default async function OrdersAdmin() {
 
       {groups.map(({ batch, orders: list }) => {
         const sold = list.filter((o) => SOLD.includes(o.status));
+        const unsold = list.filter((o) => !SOLD.includes(o.status));
         const boxes = sold.reduce((n, o) => n + o.items.reduce((m, i) => m + i.quantity, 0), 0);
         const revenue = sold.reduce((n, o) => n + o.total_cents, 0);
         const pickedUp = sold.filter((o) => o.status === "picked_up").length;
@@ -94,44 +140,18 @@ export default async function OrdersAdmin() {
             {list.length === 0 ? (
               <p className="admin-sub" style={{ margin: "4px 0 10px" }}>这一批还没有订单。</p>
             ) : (
-              <div className="table-scroll" style={{ marginTop: 4 }}>
-                <table className="admin-table" style={{ minWidth: 900 }}>
-                  <thead>
-                    <tr>
-                      <th>订单号</th><th>顾客</th><th>明细</th><th>渠道</th><th>支付</th><th>状态</th><th>取货</th><th className="num">金额</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {list.map((o) => {
-                      const s = STATUS[o.status] ?? { label: o.status, cls: "pill-quiet" };
-                      return (
-                        <tr key={o.id}>
-                          <td>
-                            <div style={{ fontSize: 15, fontWeight: 600 }}>{shortOrderNo(o.order_no)}</div>
-                            <div style={{ color: "#a89684", fontSize: 10.5 }}>{o.order_no}</div>
-                          </td>
-                          <td>
-                            <div>{o.contact_name}</div>
-                            <div style={{ color: "#826b5a", fontSize: 11 }}>{o.contact_phone}</div>
-                          </td>
-                          <td style={{ color: "#6c5042" }}>
-                            {o.items.map((i, n) => <div key={n}>{itemLabel(i)} × {i.quantity}</div>)}
-                            {o.gift_message && <div style={{ color: "#b65f3e", fontSize: 11, marginTop: 4 }}>礼品留言：{o.gift_message}</div>}
-                          </td>
-                          <td style={{ color: "#826b5a" }}>{CHANNEL[o.channel] ?? o.channel}</td>
-                          <td style={{ color: "#826b5a" }}>{o.payment_method ? METHOD[o.payment_method] ?? o.payment_method : "—"}</td>
-                          <td><span className={`pill ${s.cls}`}>{s.label}</span></td>
-                          <td>
-                            <OrderFulfilment id={o.id} status={o.status}
-                              pickedUpAt={o.picked_up_at ?? null} note={o.admin_note ?? null} />
-                          </td>
-                          <td className="num">{formatCents(o.total_cents)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <>
+                {sold.length === 0
+                  ? <p className="admin-sub" style={{ margin: "4px 0 10px" }}>这一批还没有付款成功的订单。</p>
+                  : <OrderTable list={sold} />}
+                {/* 待付款、过期、取消、退款的默认收起 */}
+                {unsold.length > 0 && (
+                  <details className="order-subgroup">
+                    <summary>未成交 {unsold.length} 单（待付款、已过期、已取消、已退款）</summary>
+                    <OrderTable list={unsold} />
+                  </details>
+                )}
+              </>
             )}
           </details>
         );
