@@ -1,6 +1,6 @@
 import { getCurrentBatch, getOrders } from "@/lib/data";
 import { requireAdmin } from "@/lib/admin-guard";
-import { fmtTime } from "@/lib/time";
+import { fmtDay } from "@/lib/time";
 import { itemLabel } from "@/lib/order-label";
 
 export const dynamic = "force-dynamic";
@@ -62,8 +62,8 @@ export default async function BakeSheet() {
 
   const bySlot = new Map<string, number>();
   for (const o of orders) if (o.slot_id) bySlot.set(o.slot_id, (bySlot.get(o.slot_id) ?? 0) + 1);
-
-  const hhmm = (iso: string) => fmtTime(iso, "zh");
+  // 选了「之后联系约时间」的单没挂时段，要在微信上一个个约
+  const laterCount = orders.filter((o) => !o.slot_id).length;
 
   return (
     <>
@@ -149,15 +149,19 @@ export default async function BakeSheet() {
       </section>
 
       <section style={{ marginTop: 46, maxWidth: 460 }}>
-        <h2>取货时段分布</h2>
+        <h2>取货日分布</h2>
         <table className="admin-table" style={{ marginTop: 16 }}>
           <tbody>
             {batch.slots.map((s) => (
               <tr key={s.id}>
-                <td>{hhmm(s.starts_at)} – {hhmm(s.ends_at)}</td>
+                <td>{fmtDay(s.starts_at, "zh")}</td>
                 <td className="num">{bySlot.get(s.id) ?? 0} 单</td>
               </tr>
             ))}
+            <tr>
+              <td>之后联系约时间</td>
+              <td className="num">{laterCount} 单</td>
+            </tr>
           </tbody>
         </table>
       </section>

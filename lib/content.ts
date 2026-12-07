@@ -54,7 +54,7 @@ export const zh = {
     steps: [
       { n: "01", t: "每周开单", d: "周六上午 10 点开单，当晚 10 点截单。数量有限，售完即止。" },
       { n: "02", t: "线上付款", d: "支持信用卡和支付宝。付款后收到确认邮件。" },
-      { n: "03", t: "周日自取", d: "在 Richmond 约定地点，按你选的时段取货。具体地址付款后邮件告知。" },
+      { n: "03", t: "周五至周日自取", d: "在 Richmond 约定地点，选好哪天来取，具体时间微信联系（不早于周五 17:00）。具体地址付款后邮件告知。" },
     ],
   },
 
@@ -67,7 +67,7 @@ export const zh = {
     closed: "本期已截单",
     noBatch: "本期尚未开单",
     noBatchDesc: "我们每周开一次单。留下邮箱，开单时第一时间通知你。",
-    pickTime: "选择自取时段",
+    pickTime: "选择取货日期",
     slotFull: "已约满",
     checkout: "去结账",
     subtotal: "小计",
@@ -124,7 +124,7 @@ export const en = {
     steps: [
       { n: "01", t: "Order Saturday", d: "Ordering opens Saturday 10am and closes at 10pm. We bake a fixed number of boxes." },
       { n: "02", t: "Pay online", d: "Card or Alipay. You get a confirmation email right away." },
-      { n: "03", t: "Pick up Sunday", d: "Collect in Richmond during the time slot you chose. Address is emailed after payment." },
+      { n: "03", t: "Pick up Fri–Sun", d: "Choose your pickup day in Richmond; we'll set the exact time on WeChat (no earlier than Friday 5 PM). Address is emailed after payment." },
     ],
   },
 
@@ -137,7 +137,7 @@ export const en = {
     closed: "Ordering closed",
     noBatch: "No drop open right now",
     noBatchDesc: "We open orders once a week. Leave your email and we'll tell you when the next one goes live.",
-    pickTime: "Choose a pickup time",
+    pickTime: "Choose a pickup day",
     slotFull: "Full",
     checkout: "Checkout",
     subtotal: "Subtotal",

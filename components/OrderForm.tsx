@@ -4,7 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
 import { formatCents } from "@/lib/money";
-import { fmtDay, fmtTimeRange } from "@/lib/time";
+import { fmtDay } from "@/lib/time";
+import {
+  PICKUP_EARLIEST, PICKUP_LATER, PICKUP_LATER_LABEL, PICKUP_TIME_BY_WECHAT, fmtPickup,
+} from "@/lib/pickup";
 import type { PriceInfo } from "@/lib/pricing";
 import type { Batch, Flavour, Locale, Product } from "@/lib/types";
 import { lineKey, mixComponents, mixLabel, offeredFlavours, splitMix } from "@/lib/mix";
@@ -170,8 +173,12 @@ export function OrderForm({
   const overCapacity = boxes > remaining;
 
   // 选中的时段如果在刷新库存后满了，就当没选
+  // 「之后联系约时间」不占时段名额，永远可选
+  const later = slotIdRaw === PICKUP_LATER;
   const slot = batch.slots.find((s) => s.id === slotIdRaw && s.orders_taken < s.max_orders);
-  const slotId = slot?.id ?? "";
+  const slotId = later ? PICKUP_LATER : slot?.id ?? "";
+  const pickupText = later ? (zh ? PICKUP_LATER_LABEL.zh : PICKUP_LATER_LABEL.en)
+    : slot ? fmtPickup(slot, locale) : "";
 
   const nameValid = name.trim().length > 0;
   const contactOk = nameValid && phoneOk(phone) && emailOk(email);
@@ -228,7 +235,7 @@ export function OrderForm({
           ? "本期暂时售罄：最后几盒正在其他顾客的结账中。如果有人没完成付款，名额会重新放出来，可以过一会儿再试。"
           : "Sold out for now — the last boxes are in other customers' checkouts. If someone doesn't finish paying, spots reopen, so try again in a bit.";
       case "slot unavailable":
-        return zh ? "这个时段刚刚被约满了，请换一个时段。" : "That pickup time just filled up. Please pick another.";
+        return zh ? "这一天刚刚被约满了，请换一天。" : "That pickup day just filled up. Please pick another.";
       case "batch not open":
       case "ordering closed":
         return zh ? "本期已经截单了，下一期开单时再来。" : "This drop has closed. Catch the next one.";
@@ -315,7 +322,7 @@ export function OrderForm({
   const ctaLabel = busy ? (zh ? "处理中…" : "Working…")
     : missing === "boxes" ? (zh ? "先选数量" : "Choose your boxes")
     : missing === "over" ? (zh ? "数量超出余量" : "Reduce quantity")
-    : missing === "slot" ? (zh ? "选择自取时段" : "Pick a pickup time")
+    : missing === "slot" ? (zh ? "选择取货日期" : "Pick a pickup day")
     : missing === "contact" ? (zh ? "填写取货联系人" : "Add pickup contact")
     : signedIn ? t.checkout
     : zh ? "登录并结账" : "Sign in & check out";
@@ -467,6 +474,10 @@ export function OrderForm({
           {/* 自取时段 */}
           <fieldset className="form-section" ref={slotRef}>
             <legend className="slot-legend">{t.pickTime}</legend>
+            <p className="summary-meta" style={{ margin: "0 0 12px" }}>
+              {zh ? `${PICKUP_EARLIEST.zh}。` : `${PICKUP_EARLIEST.en}.`}
+            </p>
+            {/* 每天一个选项，不写钟点：具体几点在微信里约 */}
             <div className="slot-grid">
               {batch.slots.map((s) => {
                 const full = s.orders_taken >= s.max_orders;
@@ -478,12 +489,19 @@ export function OrderForm({
                       checked={selected} onChange={() => { setSlotId(s.id); setError(null); }}
                       className="slot-input" />
                     <span className="slot-day">{fmtDay(s.starts_at, locale)}</span>
-                    <span className="slot-time">{fmtTimeRange(s.starts_at, s.ends_at, locale)}</span>
+                    <span className="slot-time">{zh ? PICKUP_TIME_BY_WECHAT.zh : PICKUP_TIME_BY_WECHAT.en}</span>
                     {/* 不显示还剩几个位置，只在约满时标出来 */}
                     {full && <span className="slot-left">{t.slotFull}</span>}
                   </label>
                 );
               })}
+              <label className={`slot ${later ? "slot-selected" : ""}`}>
+                <input type="radio" name="slot" value={PICKUP_LATER}
+                  checked={later} onChange={() => { setSlotId(PICKUP_LATER); setError(null); }}
+                  className="slot-input" />
+                <span className="slot-day">{zh ? "暂不确定" : "Not sure yet"}</span>
+                <span className="slot-time">{zh ? PICKUP_LATER_LABEL.zh : PICKUP_LATER_LABEL.en}</span>
+              </label>
             </div>
           </fieldset>
 
@@ -573,9 +591,9 @@ export function OrderForm({
           <div className="summary-meta">
             {zh ? `${boxes} 盒` : `${boxes} ${boxes === 1 ? "box" : "boxes"}`}
           </div>
-          {slot && (
+          {pickupText && (
             <div className="summary-meta">
-              {zh ? "自取 " : "Pickup "}{fmtDay(slot.starts_at, locale)} {fmtTimeRange(slot.starts_at, slot.ends_at, locale)}
+              {zh ? "自取 " : "Pickup "}{pickupText}
             </div>
           )}
 
@@ -624,7 +642,7 @@ export function OrderForm({
               {boxes === 0
                 ? (zh ? "还没选口味" : "Nothing picked yet")
                 : (zh ? `${boxes} 盒` : `${boxes} ${boxes === 1 ? "box" : "boxes"}`)
-                  + (slot ? ` · ${fmtTimeRange(slot.starts_at, slot.ends_at, locale)}` : "")}
+                  + (slot ? ` · ${fmtDay(slot.starts_at, locale)}` : later ? (zh ? " · 之后约时间" : " · time TBD") : "")}
             </span>
           </div>
           <button type="button" className={`checkout-bar-cta ${missing ? "is-waiting" : ""}`}

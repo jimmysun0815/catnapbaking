@@ -8,7 +8,7 @@ import { getWeChatContact } from "@/lib/contact";
 import { WeChatCard } from "@/components/WeChatCard";
 import { getSessionUser } from "@/lib/supabase/server";
 import { formatCents } from "@/lib/money";
-import { fmtSlot } from "@/lib/time";
+import { fmtPickup } from "@/lib/pickup";
 import { itemLabel, shortOrderNo } from "@/lib/order-label";
 import type { Locale } from "@/lib/types";
 
@@ -100,12 +100,10 @@ export default async function SuccessPage({
               <span>{zh ? "合计" : "Total"}</span>
               <b>{formatCents(order.total_cents, locale)}</b>
             </div>
-            {slot && (
-              <div className="pay-row">
-                <span>{zh ? "自取时间" : "Pickup time"}</span>
-                <b>{fmtSlot(slot.starts_at, slot.ends_at, locale)}</b>
-              </div>
-            )}
+            <div className="pay-row">
+              <span>{zh ? "自取时间" : "Pickup time"}</span>
+              <b>{fmtPickup(slot, locale)}</b>
+            </div>
             {order.batches?.pickup_address && (
               <div className="pay-row">
                 <span>{zh ? "自取地点" : "Pickup location"}</span>
