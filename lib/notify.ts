@@ -115,7 +115,9 @@ function orderBody(o: OrderForNotice): string[] {
   lines.push(`顾客：${escHtml(o.contact_name)} · ${escHtml(o.contact_phone)}`);
   lines.push("明细：");
   for (const i of o.order_items ?? []) lines.push(`· ${escHtml(itemLabel(i))} × ${i.quantity}`);
-  if (o.pickup_slots) lines.push(`取货：${escHtml(fmtSlot(o.pickup_slots.starts_at, o.pickup_slots.ends_at, "zh"))}`);
+  lines.push(o.pickup_slots
+    ? `取货：${escHtml(fmtSlot(o.pickup_slots.starts_at, o.pickup_slots.ends_at, "zh"))}`
+    : "取货：<b>没选时段，要联系约时间</b>");
   const off = Math.max(0, o.subtotal_cents - o.total_cents);
   if (o.coupons?.code || (o.discount_cents ?? 0) > 0) {
     lines.push(`优惠：${o.coupons?.code ? escHtml(o.coupons.code) + " " : ""}−${formatCents(o.discount_cents || off)}`);

@@ -77,7 +77,7 @@ export function hardLimit(nominal: number): number {
 
 /** 校验批次、产能、时段，全部通过才建单。返回不可下单的原因 */
 export function validateOrder(
-  batch: Batch | null, batchId: string, slotId: string, boxes: number
+  batch: Batch | null, batchId: string, slotId: string | null, boxes: number
 ): { ok: true } | { ok: false; error: string; status: number; remaining?: number } {
   if (!batch || batch.id !== batchId || batch.status !== "open") {
     return { ok: false, error: "batch not open", status: 409 };
@@ -97,6 +97,8 @@ export function validateOrder(
       ? { ok: false, error: "not enough capacity", status: 409, remaining: room }
       : { ok: false, error: "all held", status: 409, remaining: 0 };
   }
+  // slotId 为 null = 顾客选了「之后联系约时间」，不占任何一天的名额
+  if (slotId === null) return { ok: true };
   const slot = batch.slots.find((s) => s.id === slotId);
   if (!slot || slot.orders_taken >= slot.max_orders
       || (slot.orders_held ?? slot.orders_taken) >= hardLimit(slot.max_orders)) {
@@ -108,7 +110,8 @@ export function validateOrder(
 /** 建一条 pending 订单，占住名额。返回订单号与总额（分） */
 export async function createPendingOrder(args: {
   batch: Batch;
-  slotId: string;
+  /** null = 之后微信约取货时间 */
+  slotId: string | null;
   lines: { variant: Variant; quantity: number; flavourId: string | null; mixSplit?: MixPart[] | null }[];
   contact: Contact;
   profileId?: string | null;
@@ -186,11 +189,14 @@ export async function createPendingOrder(args: {
   // 建单后复核。validateOrder 是「先查后写」，并发时几个人查到的都是「还有位」，
   // 都会建单成功。这里把自己这单算进去，按「已付款 + 结账中」再数一遍，
   // 超过硬上限才撤回自己。batch_usage 视图数的正是这个口径
-  const slot = batch.slots.find((s) => s.id === slotId);
+  const slot = slotId ? batch.slots.find((s) => s.id === slotId) : undefined;
   const [{ data: usage }, { data: slotOrders }] = await Promise.all([
     db.from("batch_usage").select("boxes_taken").eq("batch_id", batch.id).maybeSingle(),
-    db.from("orders").select("id, status, expires_at").eq("slot_id", slotId)
-      .in("status", [...PAID_STATUSES, "pending"]),
+    // 没选日子的单不用复核时段名额
+    slotId
+      ? db.from("orders").select("id, status, expires_at").eq("slot_id", slotId)
+          .in("status", [...PAID_STATUSES, "pending"])
+      : Promise.resolve({ data: [] as { id: string; status: string; expires_at: string | null }[] }),
   ]);
   const now = Date.now();
   const slotTaken = (slotOrders ?? []).filter((o) =>

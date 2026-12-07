@@ -10,7 +10,8 @@ import { CatMarkLarge } from "@/components/BrandMark";
 import { Waitlist } from "@/components/Waitlist";
 import { getIsTeaser } from "@/lib/site-mode";
 import type { Batch, Flavour, Locale, Product } from "@/lib/types";
-import { fmtSlot } from "@/lib/time";
+import { fmtDay } from "@/lib/time";
+import { PICKUP_TIME_BY_WECHAT } from "@/lib/pickup";
 
 /**
  * 首页 = 安静的茶室编辑感。中英文共用同一套版式，英文是中文的直译。
@@ -126,8 +127,11 @@ export async function Home({
   const shown = inBatch.length ? inBatch : flavours;
   const firstSlot = batch?.slots[0];
 
-  const slotWindow = firstSlot
-    ? fmtSlot(firstSlot.starts_at, batch!.slots[batch!.slots.length - 1].ends_at, locale)
+  // 只写取货的那几天，不写钟点：具体时间微信约
+  const lastSlot = batch?.slots[batch.slots.length - 1];
+  const slotWindow = firstSlot && lastSlot
+    ? [...new Set([fmtDay(firstSlot.starts_at, locale), fmtDay(lastSlot.starts_at, locale)])].join(" – ")
+      + (zh ? ` · ${PICKUP_TIME_BY_WECHAT.zh}` : ` · ${PICKUP_TIME_BY_WECHAT.en}`)
     : c.tbd;
 
   return (

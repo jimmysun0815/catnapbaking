@@ -17,6 +17,7 @@ import type { MixPart } from "@/lib/types";
 import { etransferVisibleTo, setupEtransferOrder } from "@/lib/etransfer-server";
 import { sendEtransferInstructions } from "@/lib/email";
 import { notifyNewOrder } from "@/lib/notify";
+import { PICKUP_LATER } from "@/lib/pickup";
 
 const Body = z.object({
   locale: z.enum(["zh", "en"]),
@@ -49,7 +50,9 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
-  const { locale, batchId, slotId, items, contact, couponCode, paymentMethod } = parsed.data;
+  const { locale, batchId, items, contact, couponCode, paymentMethod } = parsed.data;
+  // 选了「之后联系约时间」的单不挂时段，存 null，店主之后微信约
+  const slotId = parsed.data.slotId === PICKUP_LATER ? null : parsed.data.slotId;
 
   // 下单必须登录：收据、取货提醒和订单历史都要绑到账户上。
   // 还没接 Supabase 时（演示模式）跳过这一步，否则本地没法走流程。
@@ -225,7 +228,7 @@ export async function POST(req: Request) {
       discounts: stripeDiscounts,
       integration_identifier: INTEGRATION_ID,
       metadata: {
-        order_no: orderNo, batch_id: batch!.id, slot_id: slotId, locale,
+        order_no: orderNo, batch_id: batch!.id, slot_id: slotId ?? PICKUP_LATER, locale,
         coupon_code: couponCode ?? "", discount_cents: String(discount),
       },
       // 订单号也挂到 PaymentIntent 上，在 Stripe 后台的付款列表里能直接搜到

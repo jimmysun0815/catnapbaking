@@ -33,7 +33,7 @@ export function BatchForm({ flavours, dbReady }: { flavours: Flavour[]; dbReady:
     pickup_note_zh: "取货时请报订单号。请在五天之内享用。",
     pickup_note_en: "Give your order number at pickup. Best enjoyed within 5 days.",
     pickup_date: iso(fri),
-    slot_start_hour: 18, slot_count: 3, slot_minutes: 60, slot_max_orders: 12,
+    pickup_days: 3, slot_max_orders: 40,
     open_now: true,
   });
   // 这一周卖哪几个口味。口味先在上面的口味库里建好，这里勾选
@@ -61,7 +61,7 @@ export function BatchForm({ flavours, dbReady }: { flavours: Flavour[]; dbReady:
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "创建失败");
-      setMsg(`批次已创建，生成了 ${data.slots} 个自取时段。`);
+      setMsg(`批次已创建，生成了 ${data.slots} 个取货日。`);
       setTimeout(() => window.location.reload(), 900);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
@@ -110,7 +110,7 @@ export function BatchForm({ flavours, dbReady }: { flavours: Flavour[]; dbReady:
             onChange={(e) => set("capacity_boxes", Number(e.target.value))} />
         </div>
         <div>
-          <label className="auth-field-label" htmlFor="pd">自取日期</label>
+          <label className="auth-field-label" htmlFor="pd">第一个取货日（周五）</label>
           <input id="pd" className="field" type="date" required value={f.pickup_date}
             onChange={(e) => set("pickup_date", e.target.value)} />
         </div>
@@ -123,31 +123,23 @@ export function BatchForm({ flavours, dbReady }: { flavours: Flavour[]; dbReady:
       </div>
 
       <fieldset className="form-block">
-        <legend className="auth-field-label">自取时段（按下面的参数自动生成）</legend>
+        <legend className="auth-field-label">取货日（按天自动生成）</legend>
         <div className="form-grid form-grid-4">
           <div>
-            <label className="auth-field-label" htmlFor="sh">起始整点</label>
-            <input id="sh" className="field" type="number" min={0} max={23} value={f.slot_start_hour}
-              onChange={(e) => set("slot_start_hour", Number(e.target.value))} />
+            <label className="auth-field-label" htmlFor="pdays">取货天数</label>
+            <input id="pdays" className="field" type="number" min={1} max={7} value={f.pickup_days}
+              onChange={(e) => set("pickup_days", Number(e.target.value))} />
           </div>
           <div>
-            <label className="auth-field-label" htmlFor="sc">段数</label>
-            <input id="sc" className="field" type="number" min={1} max={12} value={f.slot_count}
-              onChange={(e) => set("slot_count", Number(e.target.value))} />
-          </div>
-          <div>
-            <label className="auth-field-label" htmlFor="sm">每段分钟</label>
-            <input id="sm" className="field" type="number" min={15} max={240} step={15} value={f.slot_minutes}
-              onChange={(e) => set("slot_minutes", Number(e.target.value))} />
-          </div>
-          <div>
-            <label className="auth-field-label" htmlFor="smo">每段上限（单）</label>
+            <label className="auth-field-label" htmlFor="smo">每天上限（单）</label>
             <input id="smo" className="field" type="number" min={1} value={f.slot_max_orders}
               onChange={(e) => set("slot_max_orders", Number(e.target.value))} />
           </div>
         </div>
         <p className="admin-sub" style={{ marginTop: 10 }}>
-          例：起始 18、3 段、每段 60 分钟 → 18:00–19:00、19:00–20:00、20:00–21:00
+          默认 3 天 → 周五、周六、周日各一个选项。顾客只看到日期和「具体时间微信联系」，
+          另外永远有一个「之后联系约自取时间」的选项（不占每天的名额）。
+          页面上标注自取时间不早于周五 17:00。
         </p>
       </fieldset>
 

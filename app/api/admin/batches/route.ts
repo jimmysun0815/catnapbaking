@@ -14,12 +14,11 @@ const Body = z.object({
   pickup_note_zh: z.string().trim().max(300).optional().nullable(),
   pickup_note_en: z.string().trim().max(300).optional().nullable(),
   flavour_ids: z.array(z.string().uuid()).default([]),
-  // 自取时段按「起点 + 时长 + 段数」批量生成，省得一条条填
+  // 取货按天：从这个周五起，周五、周六、周日每天一个时段。
+  // 钟点不给顾客看，只用来排序和发前一天的提醒
   pickup_date: z.string().min(1),
-  slot_start_hour: z.number().int().min(0).max(23),
-  slot_count: z.number().int().min(1).max(12),
-  slot_minutes: z.number().int().min(15).max(240),
-  slot_max_orders: z.number().int().min(1).max(200),
+  pickup_days: z.number().int().min(1).max(7).default(3),
+  slot_max_orders: z.number().int().min(1).max(500),
   open_now: z.boolean().default(false),
 });
 
@@ -69,10 +68,11 @@ export async function POST(req: Request) {
   }).select("id").single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  // 生成自取时段
-  const slots = Array.from({ length: b.slot_count }, (_, i) => {
-    const start = shopWallToDate(b.pickup_date, b.slot_start_hour * 60 + i * b.slot_minutes);
-    const end = new Date(start.getTime() + b.slot_minutes * 60_000);
+  // 生成取货日：第一天（周五）从 17:00 起，之后每天整天，都到 21:00
+  const slots = Array.from({ length: b.pickup_days }, (_, i) => {
+    const day = i * 24 * 60;
+    const start = shopWallToDate(b.pickup_date, day + (i === 0 ? 17 : 10) * 60);
+    const end = shopWallToDate(b.pickup_date, day + 21 * 60);
     return {
       batch_id: batch.id,
       starts_at: start.toISOString(),

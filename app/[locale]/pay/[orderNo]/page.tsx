@@ -6,7 +6,7 @@ import { getOrderByNo } from "@/lib/orders";
 import { usingDemoData } from "@/lib/data";
 import type { Locale } from "@/lib/types";
 import { getIsTeaser } from "@/lib/site-mode";
-import { fmtSlot } from "@/lib/time";
+import { fmtPickup } from "@/lib/pickup";
 import { itemLabel } from "@/lib/order-label";
 
 export const dynamic = "force-dynamic";
@@ -44,8 +44,8 @@ export default async function PayPage({
     (s: number, l: { quantity: number; unit_price_cents: number }) => s + l.quantity * l.unit_price_cents, 0
   );
 
-  const slot = order?.pickup_slots;
-  const pickup = slot ? fmtSlot(slot.starts_at, slot.ends_at, locale) : null;
+  // 没挂时段的单是「之后微信约时间」，也要写出来
+  const pickup = order ? fmtPickup(order.pickup_slots, locale) : null;
 
   return (
     <PageShell locale={locale}>

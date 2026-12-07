@@ -139,7 +139,7 @@ NEXT_PUBLIC_SITE_MODE=live     # 开业后
 
 ## 登录
 
-两种方式，都不设密码：Google 账号，或邮箱收 6 位验证码。
+两种方式，都不设密码：Google 账号，或邮箱收 8 位验证码。
 **下单必须先登录**，否则收据和取货提醒发不到人。
 
 ### Google OAuth 配置
@@ -171,7 +171,7 @@ https://<project-ref>.supabase.co/auth/v1/callback
 ### 邮箱验证码
 
 Authentication → Emails 里把 Magic Link 模板改成发验证码：
-模板里用 `{{ .Token }}` 而不是 `{{ .ConfirmationURL }}`，顾客收到的就是 6 位数字。
+模板里用 `{{ .Token }}` 而不是 `{{ .ConfirmationURL }}`，顾客收到的就是一串数字（位数见 supabase/templates/README.md）。
 
 **上线前必须换掉发信服务。** Supabase 自带的邮件每小时只有几封额度，
 开单当天顾客会登录不了。Authentication → SMTP Settings 里填 Resend 的 SMTP。

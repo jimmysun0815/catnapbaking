@@ -94,9 +94,10 @@ export const BATCHES: Batch[] = [
     pickup_note_zh: "取货时请报订单号。请在五天之内享用。",
     pickup_note_en: "Give your order number at pickup. Best enjoyed within 5 days.",
     slots: [
-      { id: "s-1", starts_at: at(2, 18), ends_at: at(2, 19), max_orders: 12, orders_taken: 12 },
-      { id: "s-2", starts_at: at(2, 19), ends_at: at(2, 20), max_orders: 12, orders_taken: 7 },
-      { id: "s-3", starts_at: at(2, 20), ends_at: at(2, 21), max_orders: 12, orders_taken: 3 },
+      // 取货按天：第一天 17:00 起，之后两天整天
+      { id: "s-1", starts_at: at(2, 17), ends_at: at(2, 21), max_orders: 12, orders_taken: 12 },
+      { id: "s-2", starts_at: at(3, 10), ends_at: at(3, 21), max_orders: 40, orders_taken: 7 },
+      { id: "s-3", starts_at: at(4, 10), ends_at: at(4, 21), max_orders: 40, orders_taken: 3 },
     ],
     flavour_ids: ["f-classic", "f-matcha", "f-mix"],
     prices: {},

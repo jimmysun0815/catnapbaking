@@ -3,11 +3,11 @@ import { formatCents } from "./money";
 import { SITE_URL } from "./site";
 import { getSender } from "./sender";
 import { getWeChatContact, type WeChatContact } from "./contact";
-import { fmtDay, fmtSlot } from "./time";
+import { fmtDay } from "./time";
 import type { Locale } from "./types";
 import { ITEMS_WITH_FLAVOUR, itemLabel, shortOrderNo } from "./order-label";
 import { C, SANS, SERIF, button, emailLayout, esc, eyebrow, field, heading, panel, para } from "./email-layout";
-import { PICKUP_DETAIL } from "./pickup";
+import { PICKUP_DETAIL, PICKUP_EARLIEST, fmtPickup } from "./pickup";
 import { CONTACT_EMAIL } from "./contact-email";
 import { ETRANSFER_EMAIL, ETRANSFER_PAYEE, etransferMemo } from "./etransfer";
 
@@ -100,9 +100,9 @@ function itemsTable(order: OrderRow, locale: Locale): string {
 
 function pickupPanel(order: OrderRow, locale: Locale): string {
   const zh = locale === "zh";
-  const slot = order.pickup_slots;
-  // 时间一律按店铺时区排。服务器在 UTC，直接 toLocaleString 会差 7–8 小时
-  const when = slot ? fmtSlot(slot.starts_at, slot.ends_at, locale) : (zh ? "另行通知" : "To be confirmed");
+  // 只写哪一天，具体几点微信约；没选日子的单写「之后联系」。
+  // 日期按店铺时区排，服务器在 UTC，直接 toLocaleString 会差 7–8 小时
+  const when = `${fmtPickup(order.pickup_slots, locale)}${zh ? `（${PICKUP_EARLIEST.zh}）` : ` (${PICKUP_EARLIEST.en})`}`;
   const note = zh ? order.batches?.pickup_note_zh : order.batches?.pickup_note_en;
   // 邮件里写具体地址（网站上只写大概区域）
   const address = `${esc(PICKUP_DETAIL.address)}
@@ -165,18 +165,20 @@ function subject(zhTitle: string, enTitle: string, order: OrderRow, locale: Loca
 
 export function receiptEmail(order: OrderRow, locale: Locale, wechat: WeChatContact): BuiltEmail {
   const zh = locale === "zh";
-  const when = order.pickup_slots ? fmtSlot(order.pickup_slots.starts_at, order.pickup_slots.ends_at, locale) : "";
+  const when = order.pickup_slots ? fmtDay(order.pickup_slots.starts_at, locale) : "";
   const body =
     eyebrow(zh ? "订单确认 · Order confirmed" : "Order confirmed") +
     heading(zh ? "谢谢，我们开始准备了" : "Thank you — we're on it") +
     para(zh
-      ? "付款已经收到。曲奇会在取货当天新鲜烤好，按下面的时间来取就行。"
-      : "Payment received. Your cookies are baked fresh for pickup day — see you at the time below.", { muted: true }) +
+      ? "付款已经收到。曲奇会新鲜烤好，具体几点来取我们会通过微信和你约。"
+      : "Payment received. Your cookies are baked fresh — we'll arrange the exact pickup time with you on WeChat.", { muted: true }) +
     orderNumber(order, locale) +
     itemsTable(order, locale) +
     (order.gift_message ? `<div style="height:14px"></div>` + para(`${zh ? "礼品留言" : "Gift message"}：${esc(order.gift_message)}`, { muted: true, size: 13 }) : "") +
     pickupPanel(order, locale) +
-    para(zh ? "取货前一天我们会再发一封提醒。" : "We'll send a reminder the day before.", { muted: true, size: 13 }) +
+    (order.pickup_slots
+      ? para(zh ? "取货前一天我们会再发一封提醒。" : "We'll send a reminder the day before.", { muted: true, size: 13 })
+      : para(zh ? "你选了之后再约取货时间，我们会通过微信联系你。" : "You chose to arrange pickup later — we'll reach out on WeChat.", { muted: true, size: 13 })) +
     button(`${SITE_URL}/${locale}/account`, zh ? "查看我的订单" : "View my orders") +
     wechatBlock(wechat, locale) +
     `<div style="height:18px"></div>` +
@@ -196,11 +198,11 @@ export function receiptEmail(order: OrderRow, locale: Locale, wechat: WeChatCont
 
 export function reminderEmail(order: OrderRow, locale: Locale, wechat: WeChatContact): BuiltEmail {
   const zh = locale === "zh";
-  const when = order.pickup_slots ? fmtSlot(order.pickup_slots.starts_at, order.pickup_slots.ends_at, locale) : "";
+  const when = order.pickup_slots ? fmtDay(order.pickup_slots.starts_at, locale) : "";
   const body =
     eyebrow(zh ? "取货提醒 · Pickup tomorrow" : "Pickup tomorrow") +
     heading(zh ? "明天来取曲奇" : "Your cookies are ready tomorrow") +
-    para(zh ? "曲奇明天新鲜出炉，按你选的时间来就好。" : "They come out of the oven tomorrow. Come by at the time you picked.", { muted: true }) +
+    para(zh ? "明天就可以来取了，按微信里约好的时间来就好。" : "They're ready tomorrow. Come by at the time we arranged on WeChat.", { muted: true }) +
     orderNumber(order, locale) +
     pickupPanel(order, locale) +
     para(zh ? "如需调整取货时间，请提前通过微信与我们联系。" : "If you need to change your pickup time, please contact us on WeChat in advance.", { muted: true, size: 13 }) +
