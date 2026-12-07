@@ -123,7 +123,7 @@ export function EtransferAdmin(props: {
           {!props.telegram.configured ? (
             <p className="admin-sub">还没配置：在 Vercel 填好 TELEGRAM_BOT_TOKEN 并重新部署。在那之前，通知会发到管理员邮箱。</p>
           ) : props.telegram.chatId ? (
-            <p className="admin-sub">已接通（chat id {props.telegram.chatId}）。下单、付款、需要处理的转账都会推送到这里。</p>
+            <p className="admin-sub">已接通（chat id {props.telegram.chatId}）。付款成功、需要手动处理的转账会推送到这里（待付款的单不推）。</p>
           ) : (
             <p className="admin-sub">bot 已配置，还没选发到哪个聊天。先在 Telegram 里给 bot 发一句话（或把它拉进群发一句），再点「检测」。</p>
           )}

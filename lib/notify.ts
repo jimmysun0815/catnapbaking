@@ -176,21 +176,7 @@ async function batchTally(batchId: string): Promise<string | null> {
   return `本期累计：${data.length} 单 · ${boxes} 盒 · ${formatCents(money)}`;
 }
 
-// ---------------------------------------------------------------- 四种通知
-
-/** 顾客点了结账（还没付钱）。method：stripe / etransfer */
-export async function notifyNewOrder(orderId: string, method: string): Promise<void> {
-  const o = await loadOrder(orderId);
-  if (!o) return;
-  const amount = o.etransfer_amount_cents ?? o.total_cents;
-  const head = `🛒 <b>新订单 #${shortOrderNo(o.order_no)}</b>（待付款）`;
-  const pay = `付款方式：${methodLabel(method)} · 应付 <b>${formatCents(amount)}</b>`;
-  const body = [head, pay, ...orderBody(o)];
-  if (method === "etransfer" && o.expires_at) {
-    body.push(`付款截止：${escHtml(new Date(o.expires_at).toLocaleString("zh-CN", { timeZone: "America/Vancouver", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }))}`);
-  }
-  await notify(body.join("\n"), { subject: `新订单 #${shortOrderNo(o.order_no)}（待付款）`, lines: body.slice(1).map(strip) });
-}
+// ---------------------------------------------------------------- 通知：只发已付款、需要处理的（待付款、超时都不发）
 
 /** 付款成功。note：怎么确认的（自动 / 手动 / Stripe） */
 export async function notifyPaid(orderId: string, extra?: { note?: string; sender?: string | null; late?: boolean }): Promise<void> {
@@ -212,12 +198,4 @@ export async function notifyPaid(orderId: string, extra?: { note?: string; sende
 export async function notifyAttention(title: string, lines: string[], path = "/admin/etransfer"): Promise<void> {
   const body = [`⏸ <b>${escHtml(title)}</b>`, ...lines.map(escHtml), link(path, "打开后台处理")];
   await notify(body.join("\n"), { subject: title, lines });
-}
-
-/** e-Transfer 单超时没付款，名额已释放 */
-export async function notifyExpired(orders: { order_no: string; contact_name: string; amount: number }[]): Promise<void> {
-  if (!orders.length) return;
-  const lines = orders.map((o) => `#${shortOrderNo(o.order_no)} · ${escHtml(o.contact_name)} · ${formatCents(o.amount)}`);
-  const body = [`⌛ <b>e-Transfer 超时未付款，已释放 ${orders.length} 单</b>`, ...lines, "（之后 3 天内钱到了，系统仍会认领并提醒你）"];
-  await notify(body.join("\n"), { subject: `e-Transfer 超时未付款 ${orders.length} 单`, lines: body.slice(1).map(strip) });
 }

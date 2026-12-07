@@ -16,7 +16,6 @@ import { mixComponents, mixLabel, offeredFlavours, splitMix } from "@/lib/mix";
 import type { MixPart } from "@/lib/types";
 import { etransferVisibleTo, setupEtransferOrder } from "@/lib/etransfer-server";
 import { sendEtransferInstructions } from "@/lib/email";
-import { notifyNewOrder } from "@/lib/notify";
 import { PICKUP_LATER } from "@/lib/pickup";
 
 const Body = z.object({
@@ -166,7 +165,6 @@ export async function POST(req: Request) {
     if (orderId) {
       after(async () => {
         await sendEtransferInstructions(orderId, locale).catch((e) => console.error("[etransfer] 说明邮件发送失败", e));
-        await notifyNewOrder(orderId, "etransfer");
       });
     }
     return NextResponse.json({
@@ -266,7 +264,6 @@ export async function POST(req: Request) {
     after(async () => {
       // 记下下单语言（迁移 016 之前没有这一列，失败就算了）
       await db?.from("orders").update({ locale }).eq("id", orderId);
-      await notifyNewOrder(orderId, "stripe");
     });
   }
 

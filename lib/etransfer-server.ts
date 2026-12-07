@@ -1,6 +1,6 @@
 import { serviceClient } from "./supabase";
 import { markOrderPaid, releaseOrderHold } from "./orders";
-import { notifyAttention, notifyExpired } from "./notify";
+import { notifyAttention } from "./notify";
 import { gmailConfigured, fetchInteracMessages, messageText, parseDeposit, isVerifiedInterac, GmailError } from "./gmail";
 import {
   etransferDeadline, pickUniqueAmount, matchReceipt, LATE_PAYMENT_DAYS, type MatchCandidate,
@@ -252,6 +252,5 @@ export async function expireOverdueEtransfers(): Promise<number> {
       released.push({ order_no: o.order_no, contact_name: o.contact_name, amount: o.etransfer_amount_cents ?? o.total_cents });
     }
   }
-  await notifyExpired(released);
   return released.length;
 }
