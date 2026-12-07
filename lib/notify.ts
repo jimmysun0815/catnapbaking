@@ -46,19 +46,53 @@ export async function sendTelegram(html: string, chatId?: string): Promise<{ ok:
   }
 }
 
-/** 最近给 bot 发过消息的聊天，后台「检测 chat id」用 */
-export async function recentTelegramChats(): Promise<{ id: string; title: string }[]> {
-  if (!TOKEN) return [];
-  const res = await fetch(`https://api.telegram.org/bot${TOKEN}/getUpdates?limit=50`, { cache: "no-store" });
-  const data = await res.json().catch(() => ({}));
-  const seen = new Map<string, string>();
-  for (const u of (data.result ?? []) as Record<string, { chat?: { id: number; title?: string; first_name?: string; last_name?: string; username?: string; type?: string } }>[]) {
-    const chat = (u.message ?? u.channel_post ?? u.my_chat_member)?.chat;
-    if (!chat) continue;
-    const name = chat.title ?? [chat.first_name, chat.last_name].filter(Boolean).join(" ") ?? chat.username ?? "";
-    seen.set(String(chat.id), `${name || chat.username || "未命名"}（${chat.type === "private" ? "私聊" : "群组"}）`);
+type TgChat = { id: number; title?: string; first_name?: string; last_name?: string; username?: string; type?: string };
+type TgMsg = { chat?: TgChat; migrate_to_chat_id?: number };
+
+/**
+ * 最近和 bot 有过互动的聊天，后台「检测聊天」用。
+ * 取最新的 100 条更新（offset=-100），私聊、群、超级群、频道、bot 被拉进群的事件都算；
+ * 群升级成超级群时 id 会变，用新的 id。Telegram 报错（token 不对、设了 webhook）原样返回。
+ */
+export async function recentTelegramChats(): Promise<
+  { ok: true; chats: { id: string; title: string }[]; updates: number } | { ok: false; error: string }
+> {
+  if (!TOKEN) return { ok: false, error: "没有配置 TELEGRAM_BOT_TOKEN" };
+  let data: { ok?: boolean; description?: string; result?: Record<string, TgMsg>[] };
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${TOKEN}/getUpdates?offset=-100&limit=100`, {
+      cache: "no-store", signal: AbortSignal.timeout(8000),
+    });
+    data = await res.json().catch(() => ({}));
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
-  return [...seen].map(([id, title]) => ({ id, title }));
+  if (!data.ok) {
+    const d = data.description ?? "Telegram 没有返回结果";
+    return { ok: false, error: /webhook/i.test(d) ? `这个 bot 设置了 webhook，读不到消息（${d}）。在浏览器打开 https://api.telegram.org/bot<你的token>/deleteWebhook 删掉后再检测` : d };
+  }
+  const seen = new Map<string, string>();
+  const moved = new Map<string, string>();
+  const label = (c: TgChat) => {
+    const name = c.title ?? ([c.first_name, c.last_name].filter(Boolean).join(" ") || c.username || "未命名");
+    const kind = c.type === "private" ? "私聊" : c.type === "channel" ? "频道" : "群组";
+    return `${name}（${kind}）`;
+  };
+  for (const u of data.result ?? []) {
+    for (const k of ["message", "edited_message", "channel_post", "my_chat_member", "chat_member"]) {
+      const m = u[k];
+      if (!m?.chat) continue;
+      seen.set(String(m.chat.id), label(m.chat));
+      if (m.migrate_to_chat_id) moved.set(String(m.chat.id), String(m.migrate_to_chat_id));
+    }
+  }
+  // 升级成超级群的旧 id 已经不能发消息，换成新 id
+  for (const [oldId, newId] of moved) {
+    const t = seen.get(oldId);
+    seen.delete(oldId);
+    if (!seen.has(newId) && t) seen.set(newId, t);
+  }
+  return { ok: true, chats: [...seen].map(([id, title]) => ({ id, title })), updates: data.result?.length ?? 0 };
 }
 
 /**

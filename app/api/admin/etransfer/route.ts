@@ -67,7 +67,8 @@ export async function POST(req: Request) {
     }
     case "telegram_detect": {
       if (!telegramConfigured) return fail("还没有在 Vercel 配置 TELEGRAM_BOT_TOKEN", 400);
-      return NextResponse.json({ ok: true, chats: await recentTelegramChats() });
+      const r = await recentTelegramChats();
+      return r.ok ? NextResponse.json(r) : fail(`读取 bot 消息失败：${r.error}`, 400);
     }
     case "telegram_save": {
       const test = await sendTelegram("✅ 不太甜研究所的订单通知已经接到这里了。", body.chatId);

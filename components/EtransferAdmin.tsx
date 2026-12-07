@@ -59,6 +59,7 @@ export function EtransferAdmin(props: {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [chats, setChats] = useState<{ id: string; title: string }[] | null>(null);
   const [pick, setPick] = useState<Record<string, string>>({});
+  const [manualChat, setManualChat] = useState("");
 
   async function run(key: string, body: Record<string, unknown>, okText: string | ((r: Record<string, unknown>) => string)) {
     setBusy(key); setMsg(null);
@@ -130,7 +131,9 @@ export function EtransferAdmin(props: {
             <button type="button" className="admin-btn" disabled={busy !== null || !props.telegram.configured}
               onClick={async () => {
                 const r = await run("detect", { action: "telegram_detect" }, (x) =>
-                  (x.chats as unknown[]).length ? "找到下面这些聊天，选一个保存" : "没找到：先给 bot 发一句话，再点检测");
+                  (x.chats as unknown[]).length
+                    ? `bot 最近收到 ${x.updates} 条消息，找到下面这些聊天，选一个保存`
+                    : `bot 最近收到 ${x.updates} 条消息，没认出聊天。先在群里 @bot 说一句，马上再点检测；还不行就用下面手动填`);
                 if (r.ok) setChats((r.chats as { id: string; title: string }[]) ?? []);
               }}>
               检测聊天
@@ -154,6 +157,17 @@ export function EtransferAdmin(props: {
                 </li>
               ))}
             </ul>
+          )}
+          {props.telegram.configured && (
+            <form className="et-admin-actions" onSubmit={(e) => {
+              e.preventDefault();
+              void run("tgsave", { action: "telegram_save", chatId: manualChat.trim() }, "已保存，并发了一条确认消息");
+            }}>
+              <input className="field" style={{ flex: 1, minWidth: 140 }} value={manualChat} inputMode="numeric"
+                placeholder="手动填 chat id，群是 -100 开头"
+                onChange={(e) => setManualChat(e.target.value.replace(/[^\d-]/g, ""))} />
+              <button type="submit" className="admin-btn" disabled={busy !== null || !/^-?\d+$/.test(manualChat.trim())}>保存</button>
+            </form>
           )}
         </div>
       </section>
