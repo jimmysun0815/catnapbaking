@@ -7,7 +7,7 @@ import { PageShell } from "@/components/PageShell";
 import type { Locale, Order } from "@/lib/types";
 import { getIsTeaser } from "@/lib/site-mode";
 import { fmtDateTime } from "@/lib/time";
-import { itemLabel, shortOrderNo } from "@/lib/order-label";
+import { itemLabel } from "@/lib/order-label";
 
 // 顾客自己的订单，必须实时读取
 export const dynamic = "force-dynamic";
@@ -76,7 +76,7 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
             <article className={`history-row ${statusOf(o) === "unpaid" ? "history-row-muted" : ""}`} key={o.id}>
               <div>
                 <div className="history-no">
-                  {zh ? "订单号 " : "Order "}{shortOrderNo(o.order_no)}
+                  {zh ? "订单号 " : "Order "}{o.order_no}
                   {STATUS[statusOf(o)] && <span className="history-status"> · {STATUS[statusOf(o)][zh ? 0 : 1]}</span>}
                 </div>
                 <div className="history-items">
