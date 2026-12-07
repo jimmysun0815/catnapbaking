@@ -351,6 +351,13 @@ export function OrderForm({
         <div>
           {/* 规格与数量 */}
           <div className="variant-list" ref={boxesRef}>
+            {/* 顾客最常问「最后会不会再加税」，在选数量的地方就说清楚 */}
+            <p className="tax-free-note">
+              <b>{zh ? "免税" : "Tax-free"}</b>
+              {zh
+                ? "标价就是到手价。整盒曲奇免 GST，结账时不会再加任何税费。"
+                : "The price you see is the price you pay. Boxed cookies are GST zero-rated, so no tax is added at checkout."}
+            </p>
             {products.map((p) => (
               <section key={p.id} className="product-block">
                 {/* 只卖一种商品时不加标题，页面和以前一样干净 */}
@@ -588,6 +595,7 @@ export function OrderForm({
             <span>{discount > 0 ? (zh ? "应付" : "Total") : t.subtotal}</span>
             <strong>{formatCents(total, locale)}</strong>
           </div>
+          <div className="summary-meta">{zh ? "免税，不另加税费" : "Tax-free — nothing added"}</div>
           <div className="summary-meta">
             {zh ? `${boxes} 盒` : `${boxes} ${boxes === 1 ? "box" : "boxes"}`}
           </div>
