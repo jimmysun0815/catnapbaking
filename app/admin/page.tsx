@@ -30,11 +30,57 @@ function Bar({ label, value, total, right, alt }: { label: string; value: number
   );
 }
 
+const STATUS: Record<string, { label: string; cls: string }> = {
+  pending: { label: "待付款", cls: "pill-quiet" },
+  paid: { label: "已付款", cls: "pill-paid" },
+  packed: { label: "已打包", cls: "pill-paid" },
+  picked_up: { label: "已取货", cls: "pill-quiet" },
+  no_show: { label: "未取货", cls: "pill-warn" },
+  refunded: { label: "已退款", cls: "pill-warn" },
+  expired: { label: "已过期", cls: "pill-quiet" },
+  cancelled: { label: "已取消", cls: "pill-quiet" },
+};
+
+type DashOrder = Awaited<ReturnType<typeof getOrders>>[number];
+
+function RecentTable({ list }: { list: DashOrder[] }) {
+  return (
+    <div className="table-scroll" style={{ marginTop: 16 }}>
+      <table className="admin-table">
+        <thead>
+          <tr>
+            <th>订单号</th><th>顾客</th><th>渠道</th><th>支付</th><th>状态</th><th className="num">金额</th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((o) => {
+            const s = STATUS[o.status] ?? { label: o.status, cls: "pill-quiet" };
+            return (
+              <tr key={o.id}>
+                <td>
+                  <div style={{ fontSize: 15, fontWeight: 600 }}>{shortOrderNo(o.order_no)}</div>
+                  <div style={{ color: "#a89684", fontSize: 10.5 }}>{o.order_no}</div>
+                </td>
+                <td>{o.contact_name}</td>
+                <td style={{ color: "#826b5a" }}>{CHANNEL[o.channel] ?? o.channel}</td>
+                <td style={{ color: "#826b5a" }}>{o.payment_method ? METHOD[o.payment_method] ?? o.payment_method : "—"}</td>
+                <td><span className={`pill ${s.cls}`}>{s.label}</span></td>
+                <td className="num">{formatCents(o.total_cents)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default async function AdminDashboard() {
   await requireAdmin();
   const [batch, orders] = await Promise.all([getCurrentBatch(), getOrders()]);
 
   const paid = orders.filter((o) => PAID.includes(o.status));
+  const unpaid = orders.filter((o) => !PAID.includes(o.status));
   const gross = paid.reduce((s, o) => s + o.total_cents, 0);
   const boxes = paid.reduce((s, o) => s + o.items.reduce((n, i) => n + i.quantity, 0), 0);
   const cookies = paid.reduce((s, o) => s + o.items.reduce((n, i) => n + i.quantity * i.cookie_count, 0), 0);
@@ -107,33 +153,16 @@ export default async function AdminDashboard() {
 
       <section style={{ marginTop: 50 }}>
         <h2>最近订单</h2>
-        <div className="table-scroll" style={{ marginTop: 16 }}>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>订单号</th><th>顾客</th><th>渠道</th><th>状态</th><th className="num">金额</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.slice(0, 8).map((o) => (
-                <tr key={o.id}>
-                  <td>
-                    <div style={{ fontSize: 15, fontWeight: 600 }}>{shortOrderNo(o.order_no)}</div>
-                    <div style={{ color: "#a89684", fontSize: 10.5 }}>{o.order_no}</div>
-                  </td>
-                  <td>{o.contact_name}</td>
-                  <td style={{ color: "#826b5a" }}>{CHANNEL[o.channel] ?? o.channel}</td>
-                  <td>
-                    <span className={`pill ${o.status === "paid" ? "pill-paid" : "pill-quiet"}`}>
-                      {o.status === "paid" ? "已付款" : o.status === "pending" ? "待付款" : o.status}
-                    </span>
-                  </td>
-                  <td className="num">{formatCents(o.total_cents)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {paid.length === 0
+          ? <p className="admin-sub" style={{ marginTop: 12 }}>还没有付款成功的订单。</p>
+          : <RecentTable list={paid.slice(0, 8)} />}
+        {/* 待付款、过期、取消、退款的默认收起 */}
+        {unpaid.length > 0 && (
+          <details className="order-subgroup">
+            <summary>未成交 {unpaid.length} 单（待付款、已过期、已取消、已退款）</summary>
+            <RecentTable list={unpaid.slice(0, 20)} />
+          </details>
+        )}
       </section>
     </>
   );
