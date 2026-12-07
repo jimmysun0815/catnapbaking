@@ -60,6 +60,12 @@ assert.equal(r.kind, "review"); assert.equal(r.suggested?.id, "001");   // 备�
 r = matchReceipt({ amount_cents: 4600, message: "002" }, cands);
 assert.equal(r.kind, "review"); assert.equal(r.suggested?.id, "002");   // 转了原价 → 按备注猜
 r = matchReceipt({ amount_cents: 1234, message: "hi" }, cands);
-assert.equal(r.kind, "review"); assert.equal(r.suggested, null);
+assert.equal(r.kind, "none");                                           // 别的汇款 → 不提醒
+r = matchReceipt({ amount_cents: 100000, message: "rent 6045551001" }, cands);
+assert.equal(r.kind, "none");                                           // 备注碰巧带 001，但金额差太多 → 不算
+r = matchReceipt({ amount_cents: 4500, message: "001" }, cands);
+assert.equal(r.kind, "review"); assert.equal(r.suggested?.id, "001");   // 备注对、金额差一点 → 人工
+r = matchReceipt({ amount_cents: 4599, message: "001" }, []);
+assert.equal(r.kind, "none");                                           // 没有待付款订单 → 一律不管
 
 console.log("e-Transfer 自检全部通过");

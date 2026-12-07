@@ -52,7 +52,7 @@ export function EtransferAdmin(props: {
   ready: boolean; hasDb: boolean; enabled: boolean;
   gmail: { configured: boolean; lastSyncAt: string | null; lastError: string | null };
   telegram: { configured: boolean; chatId: string | null };
-  review: ReceiptRow[]; recent: ReceiptRow[]; awaiting: AwaitingRow[]; candidates: AwaitingRow[];
+  review: ReceiptRow[]; recent: ReceiptRow[]; others: ReceiptRow[]; awaiting: AwaitingRow[]; candidates: AwaitingRow[];
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -112,7 +112,7 @@ export function EtransferAdmin(props: {
           )}
           <button type="button" className="admin-btn" disabled={busy !== null || !props.gmail.configured}
             onClick={() => run("sync", { action: "sync" }, (r) =>
-              `读到 ${r.read} 封新邮件：自动确认 ${r.matched}，待处理 ${r.review}，拒绝 ${r.rejected}` +
+              `读到 ${r.read} 封新邮件：自动确认 ${r.matched}，待处理 ${r.review}，其他汇款 ${r.ignored ?? 0}，非到账邮件 ${r.rejected}` +
               (Number(r.expired) > 0 ? `；释放过期订单 ${r.expired} 张` : "") + (r.error ? `。出错：${r.error}` : ""))}>
             {busy === "sync" ? "读取中…" : "现在读一次"}
           </button>
@@ -271,6 +271,49 @@ export function EtransferAdmin(props: {
             </tbody>
           </table>
         </div>
+      )}
+
+      {/* ---------------- 和订单无关的其他汇款（默认收起） ---------------- */}
+      {props.others.length > 0 && (
+        <details className="order-subgroup">
+          <summary>其他汇款 {props.others.length} 笔（和待付款订单对不上，没有提醒）</summary>
+          <p className="admin-sub" style={{ margin: "4px 0 10px" }}>
+            如果顾客转错了金额又没写订单号，会落在这里。找到了就选订单点确认。
+          </p>
+          <div className="table-scroll">
+            <table className="admin-table" style={{ minWidth: 760 }}>
+              <thead><tr><th>到账</th><th>转账人</th><th>备注</th><th>对应订单</th><th /></tr></thead>
+              <tbody>
+                {props.others.map((r) => {
+                  const chosen = pick[r.id] ?? "";
+                  return (
+                    <tr key={r.id}>
+                      <td><b>{money(r.amount_cents)}</b><div className="et-sub">{when(r.received_at)}</div></td>
+                      <td>{r.sender_name ?? "?"}<div className="et-sub">{r.reference}</div></td>
+                      <td>{r.message ?? <span className="et-sub">（没写）</span>}</td>
+                      <td>
+                        <select className="field" value={chosen} onChange={(e) => setPick({ ...pick, [r.id]: e.target.value })}>
+                          <option value="">选择订单…</option>
+                          {props.candidates.map((o) => (
+                            <option key={o.id} value={o.id}>
+                              #{shortOrderNo(o.order_no)} · {o.contact_name} · {money(o.etransfer_amount_cents ?? o.total_cents)}
+                              {o.status !== "pending" ? "（已过期）" : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="et-row-actions">
+                        <ConfirmButton disabled={busy !== null || !chosen} label="确认收款" confirmLabel="确定？"
+                          onConfirm={() => run(`c-${r.id}`, { action: "confirm_receipt", receiptId: r.id, orderId: chosen },
+                            (x) => x.late ? "已确认。注意：这单已过期，名额释放过，请核对产能" : "已确认，顾客会收到确认邮件")} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </details>
       )}
     </div>
   );

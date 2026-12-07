@@ -83,7 +83,14 @@ export type MatchCandidate = {
 
 export type MatchResult =
   | { kind: "auto"; order: MatchCandidate; note: string }
-  | { kind: "review"; suggested: MatchCandidate | null; note: string };
+  | { kind: "review"; suggested: MatchCandidate | null; note: string }
+  /** 和任何待付款订单都没关系（别的汇款）：静默记下，不提醒 */
+  | { kind: "none"; note: string };
+
+/** 只凭备注认订单时，金额要和应付差不多：差 $10 以内或 20% 以内 */
+function closeEnough(amount: number, want: number): boolean {
+  return Math.abs(amount - want) <= Math.max(1000, Math.round(want * 0.2));
+}
 
 /**
  * 一笔到账对哪张单。规则（店主定的）：
@@ -97,7 +104,7 @@ export function matchReceipt(
   candidates: MatchCandidate[],
 ): MatchResult {
   const amount = receipt.amount_cents;
-  if (amount == null) return { kind: "review", suggested: null, note: "邮件里没读到金额" };
+  if (amount == null) return { kind: "none", note: "邮件里没读到金额" };
 
   const byAmount = candidates.filter((c) => c.etransfer_amount_cents === amount);
 
@@ -121,7 +128,9 @@ export function matchReceipt(
   }
 
   // 金额对不上任何专属金额：可能转了原价、少转、多转
-  const byDigits = candidates.filter((c) => memoHasOrderNo(receipt.message, shortOrderNo(c.order_no)));
+  // 备注里有订单号，而且金额差不多（防止电话号码之类碰巧带上三位数）
+  const byDigits = candidates.filter((c) => memoHasOrderNo(receipt.message, shortOrderNo(c.order_no))
+    && closeEnough(amount, c.etransfer_amount_cents ?? c.total_cents));
   // 转了没减零头的原价
   const original = candidates.filter((c) =>
     c.etransfer_amount_cents != null && c.etransfer_amount_cents + c.etransfer_cents_off === amount);
@@ -134,5 +143,8 @@ export function matchReceipt(
       note: `金额 ${fmt(amount)} 和订单 ${shortOrderNo(guess.order_no)} 应付的 ${fmt(want)} 不一致`,
     };
   }
-  return { kind: "review", suggested: null, note: `金额 ${fmt(amount)} 对不上任何待付款订单` };
+  if (byDigits.length > 1 || original.length > 1) {
+    return { kind: "review", suggested: null, note: `金额 ${fmt(amount)} 可能对应好几张单，需要人工看` };
+  }
+  return { kind: "none", note: `金额 ${fmt(amount)} 和备注都对不上待付款订单，当作其他汇款` };
 }

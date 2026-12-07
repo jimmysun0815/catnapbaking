@@ -147,11 +147,11 @@ export async function confirmEtransfer(args: {
 
 // ---------------------------------------------------------------- 读邮箱、对账
 
-export type SyncResult = { read: number; matched: number; review: number; rejected: number; error?: string };
+export type SyncResult = { read: number; matched: number; review: number; ignored: number; rejected: number; error?: string };
 
 /** 读 Gmail 里新到的 Interac 通知，逐封对账。定时任务每分钟调一次，后台也可以手动触发 */
 export async function syncEtransfers(): Promise<SyncResult> {
-  const result: SyncResult = { read: 0, matched: 0, review: 0, rejected: 0 };
+  const result: SyncResult = { read: 0, matched: 0, review: 0, ignored: 0, rejected: 0 };
   const db = serviceClient();
   if (!db) return { ...result, error: "数据库未连接" };
   if (!gmailConfigured) return { ...result, error: "还没有配置 Gmail 授权" };
@@ -184,7 +184,9 @@ export async function syncEtransfers(): Promise<SyncResult> {
         const why = !verified ? "签名验证没通过，可能是伪造的邮件" : !parsed.isDeposit ? "不是到账通知" : "没读到金额或参考号";
         await db.from("etransfer_receipts").upsert({ ...base, status: "rejected", match_note: why }, { onConflict: "gmail_message_id", ignoreDuplicates: true });
         result.rejected++;
-        if (!verified && parsed.isDeposit) {
+        const related = parsed.isDeposit && parsed.amountCents != null
+          && matchReceipt({ amount_cents: parsed.amountCents, message: parsed.message }, await etransferCandidates()).kind !== "none";
+        if (!verified && related) {
           await notifyAttention("收到一封签名验证不通过的「到账通知」", [
             `金额 ${parsed.amountCents != null ? formatCents(parsed.amountCents) : "?"} · 来自 ${parsed.sender ?? "?"}`,
             "系统没有确认任何订单。请登录网银核实是否真的到账。",
@@ -210,6 +212,11 @@ export async function syncEtransfers(): Promise<SyncResult> {
         });
         if (r.ok) { result.matched++; continue; }
         await db.from("etransfer_receipts").update({ suggested_order_id: match.order.id, match_note: r.message ?? "自动确认失败" }).eq("id", inserted.id);
+      } else if (match.kind === "none") {
+        // 和订单无关的汇款：记下来（以后不再重复读），不进待处理，不提醒
+        await db.from("etransfer_receipts").update({ status: "ignored", match_note: match.note }).eq("id", inserted.id);
+        result.ignored++;
+        continue;
       } else {
         await db.from("etransfer_receipts").update({
           suggested_order_id: match.suggested?.id ?? null, match_note: match.note,
