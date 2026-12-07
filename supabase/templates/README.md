@@ -16,10 +16,10 @@ Invite user、Reset Password 两个模板用不到（网站没有邀请和密码
 
 ## 必须注意
 
-- **模板里必须保留 `{{ .Token }}`**，Supabase 发信时会把它换成 6 位验证码。删掉的话顾客收到的邮件里没有验证码，登录不了。
+- **模板里必须保留 `{{ .Token }}`**，Supabase 发信时会把它换成验证码。删掉的话顾客收到的邮件里没有验证码，登录不了。
 - **不要加「点击登录」的链接**（`{{ .ConfirmationURL }}`）。网站的登录流程是「收验证码、在网站上输入」，
   那条链接跳回网站的方式和这个流程对不上，顾客点了会登录失败。
-- 验证码位数要是 **6 位**：Authentication → Providers → Email → Email OTP Length 设为 6。网站上的输入框按 6 位做的。
+- 验证码位数现在是 **8 位**（Authentication → Providers → Email → Email OTP Length）。改了的话，把 `components/LoginForm.tsx` 里的 `OTP_LENGTH` 也改成一样的（决定输满几位自动提交）。
 - SMTP 已经配成 Resend，发件人建议和订单邮件一致：`不太甜研究所 <orders@catnapbaking.com>`。
 
 ## 改样式
