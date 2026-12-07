@@ -14,11 +14,15 @@ const Body = z.object({
   pickup_note_zh: z.string().trim().max(300).optional().nullable(),
   pickup_note_en: z.string().trim().max(300).optional().nullable(),
   flavour_ids: z.array(z.string().uuid()).default([]),
-  // 取货按天：从这个周五起，周五、周六、周日每天一个时段。
-  // 钟点不给顾客看，只用来排序和发前一天的提醒
+  // 周五的自取时段按「起点 + 时长 + 段数」批量生成，省得一条条填
   pickup_date: z.string().min(1),
-  pickup_days: z.number().int().min(1).max(7).default(3),
-  slot_max_orders: z.number().int().min(1).max(500),
+  slot_start_hour: z.number().int().min(0).max(23),
+  slot_count: z.number().int().min(1).max(12),
+  slot_minutes: z.number().int().min(15).max(240),
+  slot_max_orders: z.number().int().min(1).max(200),
+  // 另外默认带上紧接着的周六、周日，每天一个时段，具体几点微信约
+  include_weekend: z.boolean().default(true),
+  weekend_max_orders: z.number().int().min(1).max(500).default(40),
   open_now: z.boolean().default(false),
 });
 
@@ -68,11 +72,10 @@ export async function POST(req: Request) {
   }).select("id").single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  // 生成取货日：第一天（周五）从 17:00 起，之后每天整天，都到 21:00
-  const slots = Array.from({ length: b.pickup_days }, (_, i) => {
-    const day = i * 24 * 60;
-    const start = shopWallToDate(b.pickup_date, day + (i === 0 ? 17 : 10) * 60);
-    const end = shopWallToDate(b.pickup_date, day + 21 * 60);
+  // 周五的自取时段
+  const slots = Array.from({ length: b.slot_count }, (_, i) => {
+    const start = shopWallToDate(b.pickup_date, b.slot_start_hour * 60 + i * b.slot_minutes);
+    const end = new Date(start.getTime() + b.slot_minutes * 60_000);
     return {
       batch_id: batch.id,
       starts_at: start.toISOString(),
@@ -80,6 +83,18 @@ export async function POST(req: Request) {
       max_orders: b.slot_max_orders,
     };
   });
+  // 周六、周日各一个整天的时段。钟点不给顾客看（lib/pickup.ts 的 isWeChatDay），
+  // 只用来排序和发前一天的提醒
+  if (b.include_weekend) {
+    for (const d of [1, 2]) {
+      slots.push({
+        batch_id: batch.id,
+        starts_at: shopWallToDate(b.pickup_date, d * 1440 + 10 * 60).toISOString(),
+        ends_at: shopWallToDate(b.pickup_date, d * 1440 + 21 * 60).toISOString(),
+        max_orders: b.weekend_max_orders,
+      });
+    }
+  }
   const { error: slotErr } = await db.from("pickup_slots").insert(slots);
   if (slotErr) return NextResponse.json({ error: slotErr.message }, { status: 500 });
 

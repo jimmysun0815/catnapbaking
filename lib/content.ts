@@ -54,7 +54,7 @@ export const zh = {
     steps: [
       { n: "01", t: "每周开单", d: "周六上午 10 点开单，当晚 10 点截单。数量有限，售完即止。" },
       { n: "02", t: "线上付款", d: "支持信用卡和支付宝。付款后收到确认邮件。" },
-      { n: "03", t: "周五至周日自取", d: "在 Richmond 约定地点，选好哪天来取，具体时间微信联系（不早于周五 17:00）。具体地址付款后邮件告知。" },
+      { n: "03", t: "周五至周日自取", d: "在 Richmond 约定地点取货。周五按你选的时段来；周六、周日具体时间微信联系。具体地址付款后邮件告知。" },
     ],
   },
 
@@ -124,7 +124,7 @@ export const en = {
     steps: [
       { n: "01", t: "Order Saturday", d: "Ordering opens Saturday 10am and closes at 10pm. We bake a fixed number of boxes." },
       { n: "02", t: "Pay online", d: "Card or Alipay. You get a confirmation email right away." },
-      { n: "03", t: "Pick up Fri–Sun", d: "Choose your pickup day in Richmond; we'll set the exact time on WeChat (no earlier than Friday 5 PM). Address is emailed after payment." },
+      { n: "03", t: "Pick up Fri–Sun", d: "Collect in Richmond: on Friday during the time slot you chose; on Saturday or Sunday at a time we set on WeChat. Address is emailed after payment." },
     ],
   },
 
