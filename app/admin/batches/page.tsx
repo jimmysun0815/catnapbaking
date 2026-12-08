@@ -1,5 +1,6 @@
 import { usingDemoData, getFlavoursForAdmin, splitOpen } from "@/lib/data";
 import { batchOrderPath, batchParam } from "@/lib/batch-link";
+import { batchFriday, upcomingWeeks } from "@/lib/batch-weeks";
 import { SITE_URL } from "@/lib/site";
 import type { BatchLink } from "@/components/BatchRow";
 import { serviceClient } from "@/lib/supabase";
@@ -46,7 +47,7 @@ export default async function BatchesAdmin() {
           <div className="section-index">batches</div>
           <h1>批次</h1>
           <p className="admin-sub">
-            一个批次就是一周：周日开单，周五中午截单，周五取货。先在口味库里建好口味，建批次时勾这一周卖哪几个，顾客下单时就在这几个里选。
+            一个批次就是一周：周六 0 点开单，周五下午 3 点截单，同一个周五下午 5 点起自取。新建时选好是哪一周就行。先在口味库里建好口味，建批次时勾这一周卖哪几个，顾客下单时就在这几个里选。
             可以同时开放好几批：截单最早的那批是「本周」，网站默认展示它；后面的批次标「提前预订」，顾客在下单页点「预订其他批次」能看到，也可以复制链接单独发给顾客。
           </p>
         </div>
@@ -95,7 +96,8 @@ export default async function BatchesAdmin() {
 
       <section style={{ marginTop: 52 }}>
         <h2>新建批次</h2>
-        <BatchForm flavours={sellable} dbReady={!usingDemoData} />
+        <BatchForm flavours={sellable} dbReady={!usingDemoData} weeks={upcomingWeeks()}
+          takenFridays={(batches ?? []).filter((b) => b.status !== "cancelled").map((b) => batchFriday(b.closes_at))} />
       </section>
     </>
   );

@@ -1150,3 +1150,10 @@ img { max-width: 100%; }
 .batch-role.is-main { color: #b65f3e; font-weight: 600; }
 .batch-link-copy { display: flex; gap: 10px; white-space: nowrap; }
 .batch-link-copy .link-btn { font-size: 12px; }
+
+/* 后台新建批次：选哪一周 */
+.week-pick { margin-bottom: 18px; max-width: 520px; }
+.week-pick .field { font-size: 15px; }
+.week-pick-sum { line-height: 1.8; margin: 8px 0 0; }
+.week-pick-sum b { color: #33241e; font-weight: 600; }
+.week-override > summary { cursor: pointer; }
