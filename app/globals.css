@@ -1118,3 +1118,35 @@ img { max-width: 100%; }
 .cust-orders { border-collapse: collapse; font-size: 12.5px; width: 100%; }
 .cust-orders td { border-bottom: 1px solid rgba(51,36,30,.08); color: #6c5042; padding: 7px 10px 7px 0; }
 .cust-orders td.num { text-align: right; }
+
+/* 下单页：提前预订后面的批次 */
+.batch-ahead { background: #b65f3e; color: #fff8ef; font-size: 14px; line-height: 1.7; margin: 22px 0 18px; padding: 12px 16px; }
+.batch-ahead b { font-weight: 700; }
+.batch-ahead a { color: #fff8ef; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.other-batches { margin: 16px 0 28px; scroll-margin-top: 90px; }
+.other-batches-toggle { align-items: center; background: transparent; border: 1px solid rgba(51,36,30,.28); border-radius: 999px; color: #6c5042; cursor: pointer; display: inline-flex; font-size: 13px; gap: 8px; padding: 7px 14px; }
+.other-batches-toggle:hover, .other-batches-toggle.is-open { border-color: #33241e; color: #33241e; }
+.other-batches-toggle span { font-size: 10px; }
+.other-batches-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); list-style: none; margin: 12px 0 0; padding: 0; }
+.other-batch { background: #fbf6ec; border: 1px solid rgba(51,36,30,.12); color: #33241e; display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 14px 16px; text-decoration: none; transition: border-color .15s; }
+.other-batch:hover { border-color: #b65f3e; }
+.other-batch.is-full { opacity: .6; }
+.other-batch-top { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
+.other-batch-top b { font-size: 15px; }
+.other-batch-tag { background: #33241e; color: #f4eadb; font-size: 11px; padding: 2px 7px; }
+.other-batch-tag.is-full { background: #a8433a; }
+.other-batch-name { color: #6c5042; font-size: 12.5px; }
+.other-batch-meta { color: #8a6853; display: flex; flex-wrap: wrap; font-size: 12px; gap: 4px 12px; }
+.other-batch-go { color: #b65f3e; font-size: 12.5px; margin-top: auto; padding-top: 4px; }
+.pickup-more { display: inline-flex; margin-top: 14px; }
+.en-site .other-batches-toggle { border-color: rgba(243,238,223,.3); color: #d8d4c8; }
+.en-site .other-batches-toggle:hover, .en-site .other-batches-toggle.is-open { border-color: #f3eedf; color: #f3eedf; }
+.en-site .other-batch { background: #1c1b23; border-color: rgba(243,238,223,.14); color: #f3eedf; }
+.en-site .other-batch-name, .en-site .other-batch-meta { color: #b8b6bf; }
+
+/* 后台批次页：本周 / 提前预订 + 预订链接 */
+.batch-link { display: grid; gap: 4px; margin-top: 8px; }
+.batch-role { color: #8a6853; font-size: 11.5px; }
+.batch-role.is-main { color: #b65f3e; font-weight: 600; }
+.batch-link-copy { display: flex; gap: 10px; white-space: nowrap; }
+.batch-link-copy .link-btn { font-size: 12px; }

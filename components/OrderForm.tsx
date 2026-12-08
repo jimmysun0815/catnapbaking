@@ -12,6 +12,7 @@ import type { PriceInfo } from "@/lib/pricing";
 import type { Batch, Flavour, Locale, Product } from "@/lib/types";
 import { lineKey, mixComponents, mixLabel, offeredFlavours, splitMix } from "@/lib/mix";
 import { FlavourDialog, type FlavourDetail } from "./FlavourDialog";
+import { batchOrderPath } from "@/lib/batch-link";
 
 type Props = {
   locale: Locale;
@@ -24,6 +25,8 @@ type Props = {
   signedIn?: boolean;
   /** 能不能选 Interac e-Transfer。adminOnly = 还没对外开放，只有管理员看得到（测试） */
   etransfer?: { show: boolean; adminOnly: boolean };
+  /** 正在预订的不是本周批次时，链接里的批次参数（登录后要回到同一批） */
+  batchLink?: string | null;
   prefill?: { name: string; phone: string; email: string };
   /** 从支付页退回来时给顾客的一句交代 */
   notice?: string | null;
@@ -57,7 +60,7 @@ const emailOk = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 const phoneOk = (v: string) => v.replace(/\D/g, "").length >= 7;
 
 export function OrderForm({
-  locale, batch, products, flavours, pricing, t, signedIn = false, prefill, notice = null, etransfer,
+  locale, batch, products, flavours, pricing, t, signedIn = false, prefill, notice = null, etransfer, batchLink = null,
 }: Props) {
   const zh = locale === "zh";
   const router = useRouter();
@@ -213,7 +216,7 @@ export function OrderForm({
     try {
       const res = await fetch("/api/coupon/preview", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ code, locale, items: cartItems() }),
+        body: JSON.stringify({ code, locale, batchId: batch.id, items: cartItems() }),
       });
       const d = await res.json();
       setCouponState({ ok: !!d.ok, message: d.message ?? "", discount: d.discount ?? 0 });
@@ -272,7 +275,8 @@ export function OrderForm({
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401 && data.loginRequired) {
-        const back = encodeURIComponent(`/${locale}/order`);
+        // 登录完回到同一批（提前预订后面批次时带着 ?batch=）
+        const back = encodeURIComponent(batchOrderPath(locale, batchLink ?? null));
         leaving = true;
         router.push(`/${locale}/login?next=${back}`);
         return;

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getIsTeaser } from "@/lib/site-mode";
-import { getCurrentBatch, getProducts, effectivePrice } from "@/lib/data";
+import { getCurrentBatch, getOpenBatch, getProducts, effectivePrice } from "@/lib/data";
 import { previewCoupon, couponMessage } from "@/lib/coupons";
 
 /**
@@ -14,6 +14,8 @@ import { previewCoupon, couponMessage } from "@/lib/coupons";
 const Body = z.object({
   code: z.string().trim().min(1).max(40),
   locale: z.enum(["zh", "en"]).optional(),
+  // 下单页正在预订的批次（批次价可能不同）。不传就按本周批次算
+  batchId: z.string().max(64).optional(),
   items: z.array(z.object({
     variantId: z.string(),
     quantity: z.number().int().positive().max(50),
@@ -29,9 +31,12 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ ok: false, message: "请求有误" }, { status: 400 });
   }
-  const { code, items, locale = "zh" } = parsed.data;
+  const { code, items, locale = "zh", batchId } = parsed.data;
 
-  const [batch, products] = await Promise.all([getCurrentBatch(), getProducts()]);
+  const [batch, products] = await Promise.all([
+    batchId ? getOpenBatch(batchId).then((b) => b ?? getCurrentBatch()) : getCurrentBatch(),
+    getProducts(),
+  ]);
   const variants = products.flatMap((p) => p.variants);
 
   let subtotal = 0;

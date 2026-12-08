@@ -16,6 +16,23 @@ export type AdminBatch = {
   flavour_ids: string[];
 };
 
+/** 开放中批次的角色和预订链接（完整网址） */
+export type BatchLink = { role: "main" | "ahead"; zh: string; en: string };
+
+/** 复制链接，复制后按钮上显示「已复制」 */
+function CopyLink({ url, label }: { url: string; label: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button type="button" className="link-btn" title={url}
+      onClick={async () => {
+        try { await navigator.clipboard.writeText(url); setDone(true); setTimeout(() => setDone(false), 1500); }
+        catch { window.prompt("复制这个链接", url); }
+      }}>
+      {done ? "已复制" : label}
+    </button>
+  );
+}
+
 const STATUS_LABEL: Record<string, string> = {
   draft: "草稿", open: "开放中", closed: "已截单", completed: "已完成", cancelled: "已取消",
 };
@@ -196,7 +213,7 @@ function BatchEditForm({ batch, onDone, onCancel }: {
 }
 
 /** 批次列表的一行，点「编辑」原地展开成表单 */
-export function BatchRow({ batch, flavours }: { batch: AdminBatch; flavours: Flavour[] }) {
+export function BatchRow({ batch, flavours, link = null }: { batch: AdminBatch; flavours: Flavour[]; link?: BatchLink | null }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
 
@@ -211,6 +228,17 @@ export function BatchRow({ batch, flavours }: { batch: AdminBatch; flavours: Fla
           <span className={`pill ${batch.status === "open" ? "pill-paid" : "pill-quiet"}`}>
             {STATUS_LABEL[batch.status] ?? batch.status}
           </span>
+          {link && (
+            <div className="batch-link">
+              <span className={`batch-role ${link.role === "main" ? "is-main" : ""}`}>
+                {link.role === "main" ? "本周 · 网站默认" : "提前预订"}
+              </span>
+              <div className="batch-link-copy">
+                <CopyLink url={link.zh} label="复制预订链接" />
+                <CopyLink url={link.en} label="英文" />
+              </div>
+            </div>
+          )}
         </td>
         <td>{fmtDateTime(batch.opens_at, "zh")}</td>
         <td>{fmtDateTime(batch.closes_at, "zh")}</td>

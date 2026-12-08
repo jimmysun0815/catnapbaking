@@ -3,7 +3,8 @@ import { getIsTeaser } from "@/lib/site-mode";
 import { normalizeSiteUrl } from "@/lib/site";
 import { z } from "zod";
 import { stripe, stripeConfigured, INTEGRATION_ID } from "@/lib/stripe";
-import { getCurrentBatch, getProducts, getFlavours, effectivePrice } from "@/lib/data";
+import { getOpenBatch, getProducts, getFlavours, effectivePrice } from "@/lib/data";
+import { batchCode } from "@/lib/batch-link";
 import {
   createPendingOrder, validateOrder, releaseOrderHold, cancelOpenOrdersFor,
   OrderRejected, HOLD_MINUTES,
@@ -73,8 +74,9 @@ export async function POST(req: Request) {
       .catch((e) => console.error("[checkout] 撤销旧单失败", e));
   }
 
+  // 顾客在下单页选的是哪一批就按哪一批算（本周的，或者提前预订的后面几批）
   const [batch, products, flavours] = await Promise.all([
-    getCurrentBatch(), getProducts(), getFlavours(),
+    getOpenBatch(batchId), getProducts(), getFlavours(),
   ]);
 
   // 一行 = 规格 + 口味。同一个规格可以带不同口味出现多行
@@ -233,7 +235,7 @@ export async function POST(req: Request) {
       payment_intent_data: { metadata: { order_no: orderNo }, description: `Cat Nap ${orderNo}` },
       success_url: `${origin}/${locale}/success?order=${orderNo}`,
       // 带上 cancelled，下单页据此立刻释放名额，而不是让它空占 30 分钟
-      cancel_url: `${origin}/${locale}/order?cancelled=${orderNo}`,
+      cancel_url: `${origin}/${locale}/order?cancelled=${orderNo}&batch=${encodeURIComponent(batchCode(batch!))}`,
     });
   } catch (e) {
     // Stripe 建单失败时订单已经落库、名额已经占住、券已经核销。

@@ -1,4 +1,7 @@
-import { usingDemoData, getFlavoursForAdmin } from "@/lib/data";
+import { usingDemoData, getFlavoursForAdmin, splitOpen } from "@/lib/data";
+import { batchOrderPath, batchParam } from "@/lib/batch-link";
+import { SITE_URL } from "@/lib/site";
+import type { BatchLink } from "@/components/BatchRow";
 import { serviceClient } from "@/lib/supabase";
 import { BatchForm } from "@/components/BatchForm";
 import { BatchRow, type AdminBatch } from "@/components/BatchRow";
@@ -22,6 +25,20 @@ export default async function BatchesAdmin() {
   // 只有上架的口味能被批次选用
   const sellable = allFlavours.filter((f) => f.active ?? true);
 
+  // 开放中的批次：截单最早的是「本周」（网站默认展示），其余是「提前预订」，各给一条可以发给顾客的链接
+  const open = (batches ?? []).filter((b) => b.status === "open") as { id: string; closes_at: string }[];
+  const { main, others } = splitOpen(open);
+  const links = new Map<string, BatchLink>();
+  for (const b of [main, ...others]) {
+    if (!b) continue;
+    const param = b === main ? null : batchParam(b, open);
+    links.set(b.id, {
+      role: b === main ? "main" : "ahead",
+      zh: SITE_URL + batchOrderPath("zh", param),
+      en: SITE_URL + batchOrderPath("en", param),
+    });
+  }
+
   return (
     <>
       <div className="admin-head">
@@ -30,6 +47,7 @@ export default async function BatchesAdmin() {
           <h1>批次</h1>
           <p className="admin-sub">
             一个批次就是一周：周日开单，周五中午截单，周五取货。先在口味库里建好口味，建批次时勾这一周卖哪几个，顾客下单时就在这几个里选。
+            可以同时开放好几批：截单最早的那批是「本周」，网站默认展示它；后面的批次标「提前预订」，顾客在下单页点「预订其他批次」能看到，也可以复制链接单独发给顾客。
           </p>
         </div>
       </div>
@@ -45,7 +63,7 @@ export default async function BatchesAdmin() {
             </thead>
             <tbody>
               {batches.map((b) => (
-                <BatchRow key={b.id} flavours={sellable} batch={{
+                <BatchRow key={b.id} flavours={sellable} link={links.get(b.id) ?? null} batch={{
                   id: b.id, name_zh: b.name_zh, name_en: b.name_en, status: b.status,
                   opens_at: b.opens_at, closes_at: b.closes_at, capacity_boxes: b.capacity_boxes,
                   pickup_address: b.pickup_address,

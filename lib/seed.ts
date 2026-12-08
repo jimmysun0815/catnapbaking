@@ -107,6 +107,27 @@ export const BATCHES: Batch[] = [
     flavour_ids: ["f-classic", "f-matcha", "f-mix"],
     prices: {},
   },
+  // 提前开的后面两期（演示「预订其他批次」）
+  ...[1, 2].map((w): Batch => ({
+    id: `b-next-${w}`,
+    name_zh: `第 ${w + 1} 周批次 · 经典巧克力曲奇`,
+    name_en: `Week +${w} Drop · Classic Chocolate Chip`,
+    status: "open",
+    opens_at: at(-1, 10),
+    closes_at: at(1 + 7 * w, 22),
+    bake_date: null,
+    capacity_boxes: 80,
+    boxes_taken: w === 1 ? 12 : 0,
+    pickup_address: "Richmond, BC（下单后邮件告知具体地址）",
+    pickup_note_zh: "取货时请报订单号。请在五天之内享用。",
+    pickup_note_en: "Give your order number at pickup. Best enjoyed within 5 days.",
+    slots: [
+      { id: `s-${w}-1`, starts_at: at(FRI + 7 * w, 18), ends_at: at(FRI + 7 * w, 21), max_orders: 30, orders_taken: 0 },
+      { id: `s-${w}-2`, starts_at: at(FRI + 7 * w + 1, 10), ends_at: at(FRI + 7 * w + 1, 21), max_orders: 40, orders_taken: 0 },
+    ],
+    flavour_ids: ["f-classic", "f-matcha", "f-mix"],
+    prices: {},
+  })),
 ];
 
 /** 后台演示订单 */

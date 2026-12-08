@@ -114,8 +114,12 @@ function fromPrice(batch: Batch, variant: Product["variants"][number], flavours:
 }
 
 export async function Home({
-  locale, batch, product, flavours, user = null,
-}: { locale: Locale; batch: Batch | null; product: Product; flavours: Flavour[]; user?: NavUser }) {
+  locale, batch, product, flavours, user = null, moreBatches = 0,
+}: {
+  locale: Locale; batch: Batch | null; product: Product; flavours: Flavour[]; user?: NavUser;
+  /** 除本周外还开着、可以提前预订的批次数 */
+  moreBatches?: number;
+}) {
   const [isTeaser, wechat] = await Promise.all([getIsTeaser(), getWeChatContact()]);
   const zh = locale === "zh";
   const t = content(locale);
@@ -303,6 +307,11 @@ export async function Home({
               {batch ? c.pickupPrice(formatCents(fromPrice(batch, product.variants[0], flavours), locale)) : ""}
               {c.pickupTerms}
             </p>
+            {moreBatches > 0 && (
+              <Link href={`/${locale}/order#more-batches`} className="text-link pickup-more">
+                {zh ? "后面几期也可以提前预订" : "Later weeks are open for pre-order too"} <ChevronRight size={15} />
+              </Link>
+            )}
           </div>
           <div className="pickup-cards">
             <div className="pickup-card">

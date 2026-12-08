@@ -1,4 +1,5 @@
-import { getCurrentBatch, getOrders } from "@/lib/data";
+import Link from "next/link";
+import { getBakeableBatches, getBatchById, getOrders } from "@/lib/data";
 import { requireAdmin } from "@/lib/admin-guard";
 import { fmtDay, fmtSlot } from "@/lib/time";
 import { isWeChatDay } from "@/lib/pickup";
@@ -9,10 +10,14 @@ export const dynamic = "force-dynamic";
 const PAID = ["paid", "packed", "picked_up", "no_show"];
 
 /** 截单后照着这张表烤。块数决定和面量，盒数决定装盒 */
-export default async function BakeSheet() {
+export default async function BakeSheet({ searchParams }: { searchParams: Promise<{ batch?: string }> }) {
   await requireAdmin();
-  const batch = await getCurrentBatch();
-  if (!batch) return <p className="admin-sub">当前没有开放的批次。</p>;
+  const { batch: wanted } = await searchParams;
+  // 默认是截单最早、还没完成的那批（正要烤的）；同时开着后面几批时可以切过去看订了多少
+  const list = await getBakeableBatches();
+  const chosen = list.find((b) => b.id === wanted) ?? list[0];
+  const batch = chosen ? await getBatchById(chosen.id) : null;
+  if (!batch) return <p className="admin-sub">当前没有要烤的批次（开放中或已截单的）。</p>;
 
   const orders = (await getOrders(batch.id)).filter((o) => PAID.includes(o.status));
 
@@ -72,9 +77,20 @@ export default async function BakeSheet() {
         <div>
           <div className="section-index">bake sheet</div>
           <h1>烘焙清单</h1>
-          <p className="admin-sub">{batch.name_zh}</p>
+          <p className="admin-sub">{batch.name_zh} · {fmtDay(batch.closes_at, "zh")} 截单</p>
         </div>
       </div>
+
+      {list.length > 1 && (
+        <div className="cust-chips" style={{ margin: "0 0 18px" }} role="group" aria-label="切换批次">
+          {list.map((b) => (
+            <Link key={b.id} href={`/admin/bake?batch=${b.id}`}
+              className={`cust-chip ${b.id === batch.id ? "is-on" : ""}`}>
+              {fmtDay(b.closes_at, "zh")} 截单{b.status === "closed" ? "（已截单）" : ""}
+            </Link>
+          ))}
+        </div>
+      )}
 
       <div className="stat-grid" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
         <div className="stat stat-accent">

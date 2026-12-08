@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { getCurrentBatch, getFlavours, getProducts } from "@/lib/data";
+import { getCurrentBatch, getFlavours, getOpenBatch, getOpenBatches, getProducts } from "@/lib/data";
+import { batchOrderPath, beforeClose, pickupSpan } from "@/lib/batch-link";
+import { fmtDay } from "@/lib/time";
+import { OtherBatches, type OtherBatchCard } from "@/components/OtherBatches";
 import { priceInfo } from "@/lib/pricing";
 import { lineKey, offeredFlavours } from "@/lib/mix";
 import { content } from "@/lib/content";
@@ -8,11 +11,26 @@ import { Header, Footer } from "@/components/SiteChrome";
 import { getSessionUser } from "@/lib/supabase/server";
 import { Countdown, PickupLine } from "@/components/BatchStatus";
 import { OrderForm } from "@/components/OrderForm";
-import type { Locale } from "@/lib/types";
+import type { Batch, Flavour, Locale } from "@/lib/types";
 import { getIsTeaser } from "@/lib/site-mode";
 import { cancelOpenOrdersFor } from "@/lib/orders";
 import { etransferVisibleTo } from "@/lib/etransfer-server";
 import { isConfigured } from "@/lib/supabase";
+
+/** 「预订其他批次」里每一批的卡片 */
+function batchCards(locale: Locale, list: Batch[], mainId: string | null, params: Record<string, string>, flavours: Flavour[]): OtherBatchCard[] {
+  const zh = locale === "zh";
+  return list.map((b) => ({
+    id: b.id,
+    href: batchOrderPath(locale, b.id === mainId ? null : params[b.id] ?? b.id),
+    name: zh ? b.name_zh : b.name_en,
+    isMain: b.id === mainId,
+    pickup: pickupSpan(b.slots, locale, fmtDay) || (zh ? "取货时间待定" : "Pickup TBA"),
+    closes: fmtDay(b.closes_at, locale),
+    flavours: flavours.filter((f) => b.flavour_ids.includes(f.id)).map((f) => (zh ? f.name_zh : f.name_en)).join(zh ? "、" : ", "),
+    full: b.boxes_taken >= b.capacity_boxes,
+  }));
+}
 
 // 实时库存，静态化会导致超卖
 export const dynamic = "force-dynamic";
@@ -21,9 +39,9 @@ export default async function OrderPage({
   params, searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ cancelled?: string; failed?: string }>;
+  searchParams: Promise<{ cancelled?: string; failed?: string; batch?: string }>;
 }) {
-  const [{ locale: raw }, { cancelled, failed }] = await Promise.all([params, searchParams]);
+  const [{ locale: raw }, { cancelled, failed, batch: wanted }] = await Promise.all([params, searchParams]);
   const locale = raw as Locale;
 
   // 预热期下单相关页面一律回首页
@@ -37,18 +55,27 @@ export default async function OrderPage({
   // 必须在读库存之前做，否则顾客看到的余量里还扣着他自己刚才占的那几盒，
   // 占的是最后几盒时甚至会直接看到「已售罄」
   if (cancelled && user) {
-    const open = await getCurrentBatch();
+    const open = wanted ? await getOpenBatch(wanted) : await getCurrentBatch();
     if (open) {
       await cancelOpenOrdersFor(user.id, open.id)
         .catch((e) => console.error("[order] 撤销未付款订单失败", e));
     }
   }
 
-  const [batch, products, flavours, etransfer] = await Promise.all([
-    getCurrentBatch(), getProducts(), getFlavours(),
+  const [{ main, others, params: linkParams }, picked, products, flavours, etransfer] = await Promise.all([
+    getOpenBatches(),
+    // 链接里指定了批次（提前预订后面几批、或者店主单独发的链接）
+    wanted ? getOpenBatch(wanted) : Promise.resolve(null),
+    getProducts(), getFlavours(),
     // 没对外开放时只有管理员看得到（测试用）；演示模式当作管理员
     etransferVisibleTo(user?.isAdmin ?? !isConfigured),
   ]);
+
+  // 指定的那一批已经截单或关了：回到本周批次，并说一声
+  const pickedLive = picked && beforeClose(picked) ? picked : null;
+  const batch: Batch | null = pickedLive ?? main;
+  const ahead = !!(batch && main && batch.id !== main.id);
+  const staleLink = !!wanted && !pickedLive;
 
   const notice = cancelled || failed
     ? (zh
@@ -92,7 +119,9 @@ export default async function OrderPage({
     <section className="page-shell order-page">
       <div className="page-head">
         <div>
-          <div className="section-index">{zh ? "本期开单" : "this week"}</div>
+          <div className="section-index">
+            {ahead ? (zh ? "提前预订" : "pre-order") : (zh ? "本期开单" : "this week")}
+          </div>
           <h1>{zh ? batch.name_zh : batch.name_en}</h1>
         </div>
         <Countdown
@@ -103,12 +132,37 @@ export default async function OrderPage({
         />
       </div>
 
+      {/* 正在预订的不是本周：醒目说一句，免得顾客以为是这周取 */}
+      {ahead && (
+        <p className="batch-ahead">
+          {zh
+            ? <>你正在预订 <b>{pickupSpan(batch.slots, locale, fmtDay) || batch.name_zh}</b> 取货的这一批，不是本周。</>
+            : <>You&apos;re ordering for <b>{pickupSpan(batch.slots, locale, fmtDay) || batch.name_en}</b> pickup — not this week.</>}
+          {" "}
+          <Link href={batchOrderPath(locale, null)}>{zh ? "回到本周批次 →" : "Back to this week →"}</Link>
+        </p>
+      )}
+      {staleLink && (
+        <p className="notice-box" style={{ marginBottom: 18 }}>
+          {zh
+            ? "链接里的那一批已经截单或不再开放，下面是本周正在预订的批次。"
+            : "That drop is no longer taking orders. Here's this week's drop instead."}
+        </p>
+      )}
+
       <PickupLine
         pickupLabel={t.order.pickupAt}
         pickupValue={batch.pickup_address}
       />
 
+      <OtherBatches
+        key={`more-${batch.id}`}
+        locale={locale}
+        batches={batchCards(locale, [main, ...others].filter((b): b is Batch => !!b && b.id !== batch.id), main?.id ?? null, linkParams, flavours)}
+      />
+
       <OrderForm
+        key={batch.id}
         locale={locale}
         batch={batch}
         products={products}
@@ -116,6 +170,7 @@ export default async function OrderPage({
         pricing={pricing}
         signedIn={!!user}
         etransfer={etransfer}
+        batchLink={ahead ? linkParams[batch.id] ?? batch.id : null}
         notice={notice}
         prefill={{ name: user?.name ?? "", phone: user?.phone ?? "", email: user?.email ?? "" }}
         t={{
