@@ -6,7 +6,7 @@ import type { Locale } from "@/lib/types";
 
 export type OtherBatchCard = {
   id: string; href: string; name: string; isMain: boolean;
-  pickup: string; closes: string; flavours: string; full: boolean;
+  closes: string; flavours: string; full: boolean;
 };
 
 /**
@@ -40,11 +40,10 @@ export function OtherBatches({ locale, batches }: { locale: Locale; batches: Oth
             <li key={b.id}>
               <Link href={b.href} className={`other-batch ${b.full ? "is-full" : ""}`}>
                 <div className="other-batch-top">
-                  <b>{b.pickup}</b>
+                  <b>{b.name}</b>
                   {b.isMain && <span className="other-batch-tag">{zh ? "本周" : "This week"}</span>}
                   {b.full && <span className="other-batch-tag is-full">{zh ? "已订满" : "Full"}</span>}
                 </div>
-                <div className="other-batch-name">{b.name}</div>
                 <div className="other-batch-meta">
                   {b.flavours && <span>{b.flavours}</span>}
                   <span>{zh ? `${b.closes} 截单` : `Orders close ${b.closes}`}</span>

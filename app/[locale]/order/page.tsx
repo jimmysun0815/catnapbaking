@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getCurrentBatch, getFlavours, getOpenBatch, getOpenBatches, getProducts } from "@/lib/data";
-import { batchOrderPath, beforeClose, pickupSpan } from "@/lib/batch-link";
+import { batchOrderPath, beforeClose } from "@/lib/batch-link";
 import { fmtDay } from "@/lib/time";
 import { OtherBatches, type OtherBatchCard } from "@/components/OtherBatches";
 import { priceInfo } from "@/lib/pricing";
@@ -25,7 +25,6 @@ function batchCards(locale: Locale, list: Batch[], mainId: string | null, params
     href: batchOrderPath(locale, b.id === mainId ? null : params[b.id] ?? b.id),
     name: zh ? b.name_zh : b.name_en,
     isMain: b.id === mainId,
-    pickup: pickupSpan(b.slots, locale, fmtDay) || (zh ? "取货时间待定" : "Pickup TBA"),
     closes: fmtDay(b.closes_at, locale),
     flavours: flavours.filter((f) => b.flavour_ids.includes(f.id)).map((f) => (zh ? f.name_zh : f.name_en)).join(zh ? "、" : ", "),
     full: b.boxes_taken >= b.capacity_boxes,
@@ -136,8 +135,8 @@ export default async function OrderPage({
       {ahead && (
         <p className="batch-ahead">
           {zh
-            ? <>你正在预订 <b>{pickupSpan(batch.slots, locale, fmtDay) || batch.name_zh}</b> 取货的这一批，不是本周。</>
-            : <>You&apos;re ordering for <b>{pickupSpan(batch.slots, locale, fmtDay) || batch.name_en}</b> pickup — not this week.</>}
+            ? <>你正在预订 <b>{batch.name_zh}</b> 这一批，不是本周。</>
+            : <>You&apos;re ordering for <b>{batch.name_en}</b> — not this week.</>}
           {" "}
           <Link href={batchOrderPath(locale, null)}>{zh ? "回到本周批次 →" : "Back to this week →"}</Link>
         </p>
