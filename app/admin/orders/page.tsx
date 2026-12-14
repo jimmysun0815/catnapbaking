@@ -1,4 +1,4 @@
-import { getOrders } from "@/lib/data";
+import { getBakeableBatches, getBatchById, getFlavours, getOrders, getProducts } from "@/lib/data";
 import { formatCents } from "@/lib/money";
 import { requireAdmin } from "@/lib/admin-guard";
 import { itemLabel, shortOrderNo } from "@/lib/order-label";
@@ -6,6 +6,9 @@ import { serviceClient } from "@/lib/supabase";
 import { BATCHES } from "@/lib/seed";
 import { fmtDay } from "@/lib/time";
 import { OrderFulfilment } from "@/components/OrderFulfilment";
+import { ManualOrderForm } from "@/components/ManualOrderForm";
+import type { Batch } from "@/lib/types";
+import { PAYMENT_METHOD_LABEL } from "@/lib/payment-methods";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +23,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   cancelled: { label: "已取消",  cls: "pill-quiet" },
 };
 const CHANNEL: Record<string, string> = { web: "网站", wechat: "微信群", b2b: "企业礼盒", platform: "平台" };
-const METHOD: Record<string, string> = { card: "信用卡", wechat_pay: "微信支付", alipay: "支付宝", etransfer: "e-Transfer", cash: "现金" };
+const METHOD = PAYMENT_METHOD_LABEL;
 
 const BATCH_STATUS: Record<string, string> = {
   draft: "草稿", open: "开放中", closed: "已截单", completed: "已完成", cancelled: "已取消",
@@ -78,13 +81,19 @@ function OrderTable({ list }: { list: AdminOrder[] }) {
 export default async function OrdersAdmin() {
   await requireAdmin();
   const db = serviceClient();
-  const [orders, batchRows] = await Promise.all([
+  const [orders, batchRows, bakeable, products, flavours] = await Promise.all([
     getOrders(),
     db
       ? db.from("batches").select("id, name_zh, status, opens_at, closes_at")
           .order("opens_at", { ascending: false }).then((r) => (r.data ?? []) as BatchInfo[])
       : Promise.resolve(BATCHES as BatchInfo[]),
+    getBakeableBatches(),
+    getProducts(),
+    getFlavours(),
   ]);
+  // 手动加单能选的批次：开放中和已截单（还要烤、还要取货的），带时段和已成交数量
+  const addable = (await Promise.all(bakeable.map((b) => getBatchById(b.id))))
+    .filter((b): b is Batch => b !== null);
 
   // 一个批次一组，新的在前。批次被删掉了但订单还在的，归到最后的「其他」
   const groups: { batch: BatchInfo | null; orders: typeof orders }[] = batchRows
@@ -105,6 +114,8 @@ export default async function OrdersAdmin() {
         </div>
         <span className="admin-sub">共 {orders.length} 单</span>
       </div>
+
+      <ManualOrderForm batches={addable} products={products} flavours={flavours} />
 
       {groups.length === 0 && <p className="notice-box" style={{ marginTop: 26 }}>还没有批次。</p>}
 

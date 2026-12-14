@@ -5,6 +5,7 @@ import { fmtSlot } from "./time";
 import { ITEMS_WITH_FLAVOUR, itemLabel, shortOrderNo } from "./order-label";
 import { SITE_URL } from "./site";
 import type { MixPart } from "./types";
+import { PAYMENT_METHOD_LABEL } from "./payment-methods";
 
 /**
  * 给店主的即时通知。全部走这一个出口：
@@ -114,8 +115,8 @@ async function notify(html: string, fallback: { subject: string; lines: string[]
 // ---------------------------------------------------------------- 订单内容
 
 const METHOD: Record<string, string> = {
-  card: "信用卡", alipay: "支付宝", wechat_pay: "微信支付", etransfer: "e-Transfer",
-  stripe: "Stripe（信用卡/支付宝）", mock: "模拟支付", cash: "现金",
+  ...PAYMENT_METHOD_LABEL,
+  stripe: "Stripe（信用卡/支付宝）",
 };
 export const methodLabel = (m: string | null | undefined) => (m ? METHOD[m] ?? m : "未知");
 
