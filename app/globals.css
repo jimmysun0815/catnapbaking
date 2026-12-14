@@ -474,6 +474,11 @@ img { max-width: 100%; }
 .admin-head { align-items: baseline; display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; }
 .admin-sub { color: #826b5a; font-size: 12.5px; line-height: 1.8; margin: 6px 0 0; max-width: 620px; }
 .tag-demo { background: #e9bb67; color: #39251e; font-size: 10px; letter-spacing: .12em; padding: 5px 10px; text-transform: uppercase; }
+.dash-batch { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 18px; }
+.dash-batch b { font-size: 17px; }
+.dash-batch-switch { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.dash-batch-switch a { border: 1px solid rgba(51,36,30,.2); color: #6c5042; font-size: 12px; padding: 5px 10px; text-decoration: none; }
+.dash-batch-switch a.is-on { background: #35251f; border-color: #35251f; color: #f4eadb; }
 .stat-grid { display: grid; gap: 12px; grid-template-columns: repeat(4, 1fr); margin-top: 26px; }
 .stat { background: #ece1ce; padding: 17px 18px; }
 .stat-key { color: #8a6853; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }

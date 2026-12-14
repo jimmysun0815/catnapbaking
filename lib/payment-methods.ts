@@ -15,5 +15,5 @@ export const NO_PROCESSOR_FEE: readonly string[] = MANUAL_PAYMENT_METHODS;
 /** 后台显示用的中文名 */
 export const PAYMENT_METHOD_LABEL: Record<string, string> = {
   card: "信用卡", wechat_pay: "微信支付", alipay: "支付宝", stripe: "Stripe",
-  etransfer: "e-Transfer", cash: "现金", wechat_transfer: "微信转账", other: "其他", mock: "模拟支付",
+  link: "Stripe Link", etransfer: "e-Transfer", cash: "现金", wechat_transfer: "微信转账", other: "其他", mock: "模拟支付",
 };
