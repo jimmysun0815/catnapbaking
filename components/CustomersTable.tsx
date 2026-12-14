@@ -2,6 +2,7 @@
 
 import { Fragment, useMemo, useState } from "react";
 import { formatCents } from "@/lib/money";
+import { PAYMENT_METHOD_LABEL } from "@/lib/payment-methods";
 
 export type CustomerRow = {
   id: string; email: string; name: string | null; phone: string | null; locale: string; isAdmin: boolean;
@@ -33,9 +34,7 @@ const STATUS: Record<string, [string, string]> = {
   picked_up: ["已取货", "pill-quiet"], no_show: ["未取货", "pill-warn"], refunded: ["已退款", "pill-warn"],
   expired: ["已过期", "pill-quiet"], cancelled: ["已取消", "pill-quiet"],
 };
-const METHOD: Record<string, string> = {
-  card: "信用卡", alipay: "支付宝", wechat_pay: "微信支付", etransfer: "e-Transfer", cash: "现金", stripe: "Stripe",
-};
+const METHOD = PAYMENT_METHOD_LABEL;
 
 const day = (iso: string | null) => iso
   ? new Date(iso).toLocaleDateString("zh-CN", { timeZone: "America/Vancouver", year: "2-digit", month: "numeric", day: "numeric" })

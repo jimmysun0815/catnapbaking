@@ -217,6 +217,96 @@ export async function createPendingOrder(args: {
   return { orderNo, orderId, subtotal, expiresAt };
 }
 
+export { MANUAL_PAYMENT_METHODS, type ManualPaymentMethod } from "./payment-methods";
+import type { ManualPaymentMethod } from "./payment-methods";
+
+/**
+ * 后台手动建单：顾客用现金或其他线下方式付款，由店主直接录进来。
+ *
+ * 和网站下单的区别：
+ *   - 直接是 paid，不经过 pending，也没有 30 分钟锁定。这样它和网站订单一样
+ *     计入产能、出现在烘焙清单和取货核对里，取货前一天也会收到提醒邮件（填了邮箱的话）
+ *   - 不记流量归因：请求是店主的浏览器发的，记下来就把店主当成顾客了
+ *   - 产能和时段的检查放在调用方（接口）里，店主确认后可以超出，这里不再复核
+ *   - 可以改实收金额（熟人价、抹零），和按价格算出来的差额记在 discount_cents
+ */
+export async function createManualOrder(args: {
+  batch: Batch;
+  /** null = 之后微信约取货时间 */
+  slotId: string | null;
+  lines: { variant: Variant; quantity: number; flavourId: string | null; mixSplit?: MixPart[] | null }[];
+  contact: Contact & { wechatId?: string | null };
+  channel: "web" | "wechat" | "b2b" | "platform";
+  paymentMethod: ManualPaymentMethod;
+  /** 实收金额（分）。null = 按价格算 */
+  totalCents: number | null;
+  adminNote: string | null;
+  profileId: string | null;
+}): Promise<{ orderNo: string; orderId: string; subtotal: number; total: number }> {
+  const { batch, slotId, lines, contact, channel, paymentMethod, totalCents, adminNote, profileId } = args;
+
+  const db = serviceClient();
+  if (!db) throw new Error("数据库未连接");
+
+  const subtotal = lines.reduce((sum, l) => sum + effectivePrice(batch, l.variant, l.flavourId) * l.quantity, 0);
+  const total = totalCents ?? subtotal;
+  const prefix = orderNoPrefix(batch);
+  const now = new Date().toISOString();
+
+  // 撞号重试，和网站下单同一个做法
+  let orderNo = await nextOrderNo(db, prefix);
+  let orderId: string | null = null;
+  for (let attempt = 0; attempt < 10 && !orderId; attempt++) {
+    const res = await db.from("orders").insert({
+      order_no: orderNo,
+      batch_id: batch.id,
+      slot_id: slotId,
+      profile_id: profileId,
+      contact_name: contact.name,
+      contact_phone: contact.phone,
+      contact_email: contact.email,
+      wechat_id: contact.wechatId || null,
+      gift_message: contact.giftMessage || null,
+      status: "paid",
+      channel,
+      subtotal_cents: subtotal,
+      total_cents: total,
+      discount_cents: Math.max(subtotal - total, 0),
+      payment_method: paymentMethod,
+      paid_at: now,
+      expires_at: null,
+      admin_note: adminNote,
+      locale: "zh",
+    }).select("id").single();
+    if (!res.error) { orderId = res.data.id; break; }
+    if (res.error.code !== "23505") throw new Error(res.error.message);
+    await new Promise((r) => setTimeout(r, 20 + Math.random() * 120));
+    orderNo = await nextOrderNo(db, prefix);
+  }
+  if (!orderId) throw new Error("could not allocate an order number");
+
+  const { error: itemErr } = await db.from("order_items").insert(
+    lines.map((l) => ({
+      order_id: orderId,
+      variant_id: l.variant.id,
+      flavour_id: l.flavourId,
+      quantity: l.quantity,
+      unit_price_cents: effectivePrice(batch, l.variant, l.flavourId),
+      variant_name_zh: l.variant.name_zh,
+      variant_name_en: l.variant.name_en,
+      cookie_count: l.variant.cookie_count,
+      ...(l.mixSplit ? { mix_split: l.mixSplit } : {}),
+    }))
+  );
+  if (itemErr) {
+    // 没有明细的已付款单会让产能和烘焙清单都算错，直接删掉，让店主重新提交
+    await db.from("orders").delete().eq("id", orderId);
+    throw new Error(itemErr.message);
+  }
+
+  return { orderNo, orderId, subtotal, total };
+}
+
 /** 幂等闸门：同一个支付事件只处理一次 */
 async function claimEvent(id: string, type: string): Promise<boolean> {
   const db = serviceClient();

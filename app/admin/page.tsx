@@ -2,13 +2,14 @@ import { getCurrentBatch, getOrders, usingDemoData } from "@/lib/data";
 import { formatCents, stripeFeeCents } from "@/lib/money";
 import { requireAdmin } from "@/lib/admin-guard";
 import { shortOrderNo } from "@/lib/order-label";
+import { NO_PROCESSOR_FEE, PAYMENT_METHOD_LABEL } from "@/lib/payment-methods";
 
 // 实时数据
 export const dynamic = "force-dynamic";
 
 const PAID = ["paid", "packed", "picked_up", "no_show"];
 const CHANNEL: Record<string, string> = { web: "网站", wechat: "微信群", b2b: "企业礼盒", platform: "平台" };
-const METHOD: Record<string, string> = { card: "信用卡", wechat_pay: "微信支付", alipay: "支付宝", etransfer: "e-Transfer", cash: "现金" };
+const METHOD = PAYMENT_METHOD_LABEL;
 
 function Stat({ label, value, note, tone }: { label: string; value: string; note?: string; tone?: "accent" | "dark" }) {
   return (
@@ -85,7 +86,7 @@ export default async function AdminDashboard() {
   const boxes = paid.reduce((s, o) => s + o.items.reduce((n, i) => n + i.quantity, 0), 0);
   const cookies = paid.reduce((s, o) => s + o.items.reduce((n, i) => n + i.quantity * i.cookie_count, 0), 0);
   const fees = paid
-    .filter((o) => o.payment_method && !["etransfer", "cash"].includes(o.payment_method))
+    .filter((o) => o.payment_method && !NO_PROCESSOR_FEE.includes(o.payment_method))
     .reduce((s, o) => s + (o.fee_cents || stripeFeeCents(o.total_cents)), 0);
   const avg = paid.length ? Math.round(gross / paid.length) : 0;
 

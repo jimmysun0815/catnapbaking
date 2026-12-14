@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { authorizeCron } from "@/lib/cron";
 import { getOrders } from "@/lib/data";
 import { formatCents, stripeFeeCents } from "@/lib/money";
+import { NO_PROCESSOR_FEE } from "@/lib/payment-methods";
 
 /**
  * 每月 1 日生成上月报表：HTML 邮件正文 + CSV 附件，不做 PDF。
@@ -24,7 +25,7 @@ export async function GET(req: Request) {
   const gross = paid.reduce((s, o) => s + o.total_cents, 0);
   const boxes = paid.reduce((s, o) => s + o.items.reduce((n, i) => n + i.quantity, 0), 0);
   const fees = paid
-    .filter((o) => o.payment_method && o.payment_method !== "etransfer" && o.payment_method !== "cash")
+    .filter((o) => o.payment_method && !NO_PROCESSOR_FEE.includes(o.payment_method))
     .reduce((s, o) => s + (o.fee_cents || stripeFeeCents(o.total_cents)), 0);
 
   const byChannel: Record<string, number> = {};
