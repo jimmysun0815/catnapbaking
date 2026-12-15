@@ -1,4 +1,5 @@
 import { serviceClient } from "./supabase";
+import { normalizeCouponCode } from "./coupon-code";
 
 /**
  * 优惠券。
@@ -71,7 +72,7 @@ export async function previewCoupon(code: string, subtotalCents: number): Promis
   if (!db) return { ok: false, reason: "unavailable", couponId: null, discountCents: 0 };
 
   const { data, error } = await db.rpc("coupon_preview", {
-    p_code: code, p_subtotal_cents: subtotalCents,
+    p_code: normalizeCouponCode(code), p_subtotal_cents: subtotalCents,
   });
   if (error) return { ok: false, reason: "unavailable", couponId: null, discountCents: 0 };
   return toResult((data as RpcRow[])?.[0]);
@@ -85,7 +86,7 @@ export async function redeemCoupon(
   if (!db) return { ok: false, reason: "unavailable", couponId: null, discountCents: 0 };
 
   const { data, error } = await db.rpc("coupon_redeem", {
-    p_code: code, p_order_id: orderId, p_subtotal_cents: subtotalCents,
+    p_code: normalizeCouponCode(code), p_order_id: orderId, p_subtotal_cents: subtotalCents,
   });
   if (error) return { ok: false, reason: "unavailable", couponId: null, discountCents: 0 };
   return toResult((data as RpcRow[])?.[0]);

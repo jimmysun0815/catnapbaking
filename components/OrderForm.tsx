@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
 import { formatCents } from "@/lib/money";
+import { normalizeCouponCode } from "@/lib/coupon-code";
 import { fmtDay, fmtTimeRange } from "@/lib/time";
 import {
   PICKUP_EARLIEST, PICKUP_LATER, PICKUP_LATER_LABEL, PICKUP_TIME_BY_WECHAT, fmtPickup, isWeChatDay,
@@ -94,6 +95,10 @@ export function OrderForm({
     { ok: boolean; message: string; discount: number } | null
   >(null);
   const [couponBusy, setCouponBusy] = useState(false);
+  // 券码或数量一变就加一。校验结果回来时号对不上，说明顾客在等结果的时候改了码或数量，
+  // 旧结果丢掉，否则上一次的「无效」会显示在已经改对的码下面
+  const couponSeq = useRef(0);
+  useEffect(() => { couponSeq.current++; }, [coupon, qty]);
   // 点过结账或离开过输入框之后才报错，不在顾客还没开始填的时候就满屏红字
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [restored, setRestored] = useState(false);
@@ -210,8 +215,9 @@ export function OrderForm({
     .map((i) => ({ variantId: i.variantId, quantity: i.quantity, flavourId: i.flavourId || null }));
 
   async function applyCoupon() {
-    const code = coupon.trim();
+    const code = normalizeCouponCode(coupon);
     if (!code || boxes === 0) return;
+    const seq = couponSeq.current;
     setCouponBusy(true);
     try {
       const res = await fetch("/api/coupon/preview", {
@@ -219,11 +225,13 @@ export function OrderForm({
         body: JSON.stringify({ code, locale, batchId: batch.id, items: cartItems() }),
       });
       const d = await res.json();
+      if (seq !== couponSeq.current) return;
       setCouponState({ ok: !!d.ok, message: d.message ?? "", discount: d.discount ?? 0 });
     } catch {
+      if (seq !== couponSeq.current) return;
       setCouponState({ ok: false, message: zh ? "校验失败，请重试" : "Could not check the code", discount: 0 });
     } finally {
-      setCouponBusy(false);
+      if (seq === couponSeq.current) setCouponBusy(false);
     }
   }
 
@@ -268,7 +276,7 @@ export function OrderForm({
         body: JSON.stringify({
           locale, batchId: batch.id, slotId,
           contact: { name: name.trim(), phone: phone.trim(), email: email.trim(), giftMessage: gift.trim() || null },
-          couponCode: couponState?.ok ? coupon.trim() : null,
+          couponCode: couponState?.ok ? normalizeCouponCode(coupon) : null,
           items: cartItems(),
           paymentMethod: etransfer?.show ? payMethod : "stripe",
         }),
@@ -571,10 +579,17 @@ export function OrderForm({
               <input id="coupon" name="coupon" className="field" value={coupon} autoComplete="off"
                 autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="go"
                 placeholder={zh ? "有就填，没有留空" : "Optional"}
-                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void applyCoupon(); } }}
-                onChange={(e) => { setCoupon(e.target.value.toUpperCase()); setCouponState(null); }} />
+                onKeyDown={(e) => {
+                  // 拼音输入法按回车是「把字母上屏」，不是提交。这时输入框里还是半成品，
+                  // 拿去校验必然「无效」
+                  if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
+                  e.preventDefault(); void applyCoupon();
+                }}
+                // 输入时不改写内容（输入法组字中途改值会打乱上屏），大写只靠样式显示，
+                // 校验和提交时再统一整理
+                onChange={(e) => { setCoupon(e.target.value); setCouponState(null); setCouponBusy(false); }} />
               <button type="button" className="coupon-apply"
-                onClick={applyCoupon} disabled={!coupon.trim() || boxes === 0 || couponBusy}>
+                onClick={applyCoupon} disabled={!normalizeCouponCode(coupon) || boxes === 0 || couponBusy}>
                 {couponBusy ? (zh ? "校验中" : "Checking") : (zh ? "应用" : "Apply")}
               </button>
             </div>
