@@ -12,6 +12,24 @@ export type ManualPaymentMethod = (typeof MANUAL_PAYMENT_METHODS)[number];
  */
 export const NO_PROCESSOR_FEE: readonly string[] = MANUAL_PAYMENT_METHODS;
 
+/**
+ * 是不是后台手动加的单。手动单没有任何线上支付痕迹：
+ *   网站 Stripe 单有 payment_ref（cs_…）/ payment_intent_ref
+ *   网站 e-Transfer 单下单时就记了 etransfer_amount_cents
+ * 只有手动单允许在后台删除：网站单收过钱，删了账就对不上，要退款请走 Stripe。
+ */
+export function isManualOrder(o: {
+  payment_method: string | null;
+  payment_ref?: string | null;
+  payment_intent_ref?: string | null;
+  etransfer_amount_cents?: number | null;
+}): boolean {
+  return !!o.payment_method
+    && (MANUAL_PAYMENT_METHODS as readonly string[]).includes(o.payment_method)
+    && !o.payment_ref && !o.payment_intent_ref
+    && o.etransfer_amount_cents == null;
+}
+
 /** 后台显示用的中文名 */
 export const PAYMENT_METHOD_LABEL: Record<string, string> = {
   card: "信用卡", wechat_pay: "微信支付", alipay: "支付宝", stripe: "Stripe",

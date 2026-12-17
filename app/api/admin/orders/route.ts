@@ -6,6 +6,39 @@ import { offeredFlavours, mixComponents, splitMix } from "@/lib/mix";
 import { createManualOrder, MANUAL_PAYMENT_METHODS } from "@/lib/orders";
 import { sendReceipt } from "@/lib/email";
 import type { MixPart } from "@/lib/types";
+import { isAdminRequest } from "@/lib/admin-guard";
+import { serviceClient } from "@/lib/supabase";
+import { isManualOrder } from "@/lib/payment-methods";
+
+/**
+ * 删除订单。只删后台手动加的单（加错批次、顾客不要了），删掉后这一批的成交数和产能马上回来。
+ *
+ * 网站上付过款的单不能删：钱已经通过 Stripe / e-Transfer 收了，删了账就对不上。
+ * 那种要在 Stripe 里退款，webhook 会把单标成「已退款」，自动不计入出货。
+ * 订单明细和优惠券核销记录随订单级联删除；e-Transfer 到账记录里的关联置空。
+ */
+export async function DELETE(req: Request) {
+  if (!(await isAdminRequest())) return fail("forbidden", 403);
+  const db = serviceClient();
+  if (!db) return fail("数据库未连接。", 503);
+
+  const id = new URL(req.url).searchParams.get("id") ?? "";
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return fail("缺少订单 id", 400);
+
+  const { data: order, error } = await db.from("orders")
+    .select("id, order_no, payment_method, payment_ref, payment_intent_ref, etransfer_amount_cents")
+    .eq("id", id).maybeSingle();
+  if (error) return fail(error.message);
+  if (!order) return fail("订单已经不存在了，请刷新页面。", 404);
+  if (!isManualOrder(order)) {
+    return fail("这是网站上付款的订单，不能直接删。要取消请在 Stripe 里退款，退款后会自动标为已退款、不计入出货。", 409);
+  }
+
+  const { error: delErr } = await db.from("orders").delete().eq("id", id);
+  if (delErr) return fail(delErr.message);
+  console.info("[admin] 删除手动订单", order.order_no);
+  return NextResponse.json({ ok: true, orderNo: order.order_no });
+}
 
 /**
  * 取货核对用：改一张订单的取货状态和备注。
