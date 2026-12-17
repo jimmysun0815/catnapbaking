@@ -7,7 +7,7 @@ import { formatCents } from "@/lib/money";
 import { normalizeCouponCode } from "@/lib/coupon-code";
 import { fmtDay, fmtTimeRange } from "@/lib/time";
 import {
-  PICKUP_EARLIEST, PICKUP_LATER, PICKUP_LATER_LABEL, PICKUP_TIME_BY_WECHAT, fmtPickup, isWeChatDay,
+  pickupEarliest, PICKUP_LATER, PICKUP_LATER_LABEL, PICKUP_TIME_BY_WECHAT, fmtPickup, isWeChatDay,
 } from "@/lib/pickup";
 import type { PriceInfo } from "@/lib/pricing";
 import type { Batch, Flavour, Locale, Product } from "@/lib/types";
@@ -498,7 +498,7 @@ export function OrderForm({
           <fieldset className="form-section" ref={slotRef}>
             <legend className="slot-legend">{t.pickTime}</legend>
             <p className="summary-meta" style={{ margin: "0 0 12px" }}>
-              {zh ? `${PICKUP_EARLIEST.zh}。` : `${PICKUP_EARLIEST.en}.`}
+              {pickupEarliest(batch.slots.map((s) => s.starts_at), zh ? "zh" : "en")}{zh ? "。" : "."}
             </p>
             {/* 周五按后台设的时段显示钟点；周六周日每天一个选项，具体几点微信约 */}
             <div className="slot-grid">

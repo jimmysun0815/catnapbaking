@@ -1169,3 +1169,39 @@ img { max-width: 100%; }
 .week-pick-sum { line-height: 1.8; margin: 8px 0 0; }
 .week-pick-sum b { color: #33241e; font-weight: 600; }
 .week-override > summary { cursor: pointer; }
+
+/* ---------------------------------------------------- 圣诞首页头图（components/ChristmasHero.tsx） */
+.xmas-hero { background:
+    radial-gradient(circle at 10% 18%, rgba(168, 50, 45, .10), transparent 28%),
+    radial-gradient(circle at 92% 86%, rgba(47, 84, 62, .12), transparent 30%),
+    #f5f0e6; }
+.xmas-hero::before { /* 很淡的雪点 */
+  background-image: radial-gradient(rgba(255, 255, 255, .9) 1.2px, transparent 1.6px), radial-gradient(rgba(255, 255, 255, .7) 1px, transparent 1.4px);
+  background-position: 0 0, 23px 31px; background-size: 58px 58px, 71px 71px;
+  content: ""; inset: 0; opacity: .7; pointer-events: none; position: absolute; }
+.xmas-hero h1 { color: #2f4a3a; }
+.xmas-hero h1 em { color: #a8322d; display: inline-block; font-size: .46em; letter-spacing: -.02em; margin-top: 14px; }
+.xmas-dot { background: #a8322d; }
+.xmas-facts { display: flex; flex-wrap: wrap; gap: 14px 36px; margin: 30px 0 0; }
+.xmas-facts div { border-left: 2px solid #a8322d; padding-left: 12px; }
+.xmas-facts dt { color: #8a6853; font-size: 11px; letter-spacing: .12em; }
+.xmas-facts dd { color: #33241e; font-family: "Noto Serif SC", serif; font-size: 19px; margin: 4px 0 0; }
+.xmas-days { margin: 24px 0 32px; }
+.xmas-days p { color: #8a6853; font-size: 11px; letter-spacing: .12em; margin: 0 0 10px; }
+.xmas-days ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.xmas-days li { align-items: baseline; background: #fffaf1; border: 1px solid rgba(47, 74, 58, .22); border-radius: 100px; display: inline-flex; gap: 6px; padding: 7px 14px; }
+.xmas-days li strong { color: #2f4a3a; font-family: "Noto Serif SC", serif; font-size: 15px; font-weight: 600; }
+.xmas-days li span { color: #8a6853; font-size: 11px; }
+.xmas-button { background: #a8322d; font-size: 13px; padding: 14px 18px 14px 22px; }
+.xmas-button:hover { background: #8c2722; }
+.xmas-note { color: #8a6853; font-size: 11px; letter-spacing: .06em; margin: 14px 0 0; }
+.xmas-soldout { color: #a8322d; font-family: "Noto Serif SC", serif; font-size: 18px; }
+.xmas-frame { background: #2f4a3a; }
+.xmas-sticker { background: #a8322d; color: #fff5e4; }
+.xmas-sticker strong { font-size: 26px; letter-spacing: .04em; }
+@media (max-width: 680px) {
+  .xmas-hero h1 em { font-size: .5em; }
+  .xmas-facts { gap: 12px 24px; }
+  .xmas-facts dd { font-size: 16px; }
+  .xmas-sticker strong { font-size: 21px; }
+}

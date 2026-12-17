@@ -7,7 +7,7 @@ import { fmtDay, fmtSlot } from "./time";
 import type { Locale } from "./types";
 import { ITEMS_WITH_FLAVOUR, itemLabel, shortOrderNo } from "./order-label";
 import { C, SANS, SERIF, button, emailLayout, esc, eyebrow, field, heading, panel, para } from "./email-layout";
-import { PICKUP_DETAIL, PICKUP_EARLIEST, fmtPickup, isWeChatDay } from "./pickup";
+import { PICKUP_DETAIL, fmtPickup, isWeChatDay, pickupEarliest } from "./pickup";
 
 /** 邮件标题下的摘要用：周五写日期加钟点，周末只写日期 */
 function shortWhen(slot: { starts_at: string; ends_at: string } | null | undefined, locale: Locale): string {
@@ -56,7 +56,11 @@ export type OrderRow = {
     quantity: number; unit_price_cents: number; variant_name_zh: string; variant_name_en: string;
     flavours?: { name_zh: string; name_en: string } | null;
   }>;
-  batches?: { pickup_address?: string | null; pickup_note_zh?: string | null; pickup_note_en?: string | null } | null;
+  batches?: {
+    pickup_address?: string | null; pickup_note_zh?: string | null; pickup_note_en?: string | null;
+    /** 这一批所有时段的开始时间，用来写「不早于几点」 */
+    pickup_slots?: Array<{ starts_at: string }> | null;
+  } | null;
   pickup_slots?: { starts_at: string; ends_at: string } | null;
 };
 
@@ -110,7 +114,10 @@ function pickupPanel(order: OrderRow, locale: Locale): string {
   // 时间按店铺时区排，服务器在 UTC，直接 toLocaleString 会差 7–8 小时
   const byWeChat = !order.pickup_slots || isWeChatDay(order.pickup_slots.starts_at);
   const when = fmtPickup(order.pickup_slots, locale)
-    + (byWeChat ? (zh ? `（${PICKUP_EARLIEST.zh}）` : ` (${PICKUP_EARLIEST.en})`) : "");
+    + (byWeChat ? (() => {
+      const earliest = pickupEarliest((order.batches?.pickup_slots ?? []).map((s) => s.starts_at), locale);
+      return zh ? `（${earliest}）` : ` (${earliest})`;
+    })() : "");
   const note = zh ? order.batches?.pickup_note_zh : order.batches?.pickup_note_en;
   // 邮件里写具体地址（网站上只写大概区域）
   const address = `${esc(PICKUP_DETAIL.address)}
@@ -300,7 +307,7 @@ async function loadOrder(orderId: string): Promise<OrderRow | null> {
   const db = serviceClient();
   if (!db) return null;
   const { data } = await db
-    .from("orders").select(`*, ${ITEMS_WITH_FLAVOUR}, batches(*), pickup_slots(*)`)
+    .from("orders").select(`*, ${ITEMS_WITH_FLAVOUR}, batches(*, pickup_slots(starts_at)), pickup_slots(*)`)
     .eq("id", orderId).single();
   return (data as OrderRow) ?? null;
 }
