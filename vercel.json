@@ -2,6 +2,7 @@
   "crons": [
     { "path": "/api/cron/heartbeat",       "schedule": "0 8 * * *" },
     { "path": "/api/cron/reminders",       "schedule": "0 18 * * *" },
-    { "path": "/api/cron/monthly-report",  "schedule": "0 9 1 * *" }
+    { "path": "/api/cron/monthly-report",  "schedule": "0 9 1 * *" },
+    { "path": "/api/cron/complete-batches", "schedule": "0 10 * * *" }
   ]
 }
