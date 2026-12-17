@@ -8,7 +8,8 @@ import { fmtDay } from "@/lib/time";
 import { OrderFulfilment } from "@/components/OrderFulfilment";
 import { ManualOrderForm } from "@/components/ManualOrderForm";
 import type { Batch } from "@/lib/types";
-import { PAYMENT_METHOD_LABEL } from "@/lib/payment-methods";
+import { PAYMENT_METHOD_LABEL, isManualOrder } from "@/lib/payment-methods";
+import { ManualOrderDelete } from "@/components/ManualOrderDelete";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +48,7 @@ function OrderTable({ list }: { list: AdminOrder[] }) {
         <tbody>
           {list.map((o) => {
             const s = STATUS[o.status] ?? { label: o.status, cls: "pill-quiet" };
+            const manual = isManualOrder(o as typeof o & { payment_ref?: string | null; payment_intent_ref?: string | null; etransfer_amount_cents?: number | null });
             return (
               <tr key={o.id}>
                 <td>
@@ -62,11 +64,15 @@ function OrderTable({ list }: { list: AdminOrder[] }) {
                   {o.gift_message && <div style={{ color: "#b65f3e", fontSize: 11, marginTop: 4 }}>礼品留言：{o.gift_message}</div>}
                 </td>
                 <td style={{ color: "#826b5a" }}>{CHANNEL[o.channel] ?? o.channel}</td>
-                <td style={{ color: "#826b5a" }}>{o.payment_method ? METHOD[o.payment_method] ?? o.payment_method : "—"}</td>
+                <td style={{ color: "#826b5a" }}>
+                  {o.payment_method ? METHOD[o.payment_method] ?? o.payment_method : "—"}
+                  {manual && <div style={{ color: "#a89684", fontSize: 10.5 }}>后台手动录入</div>}
+                </td>
                 <td><span className={`pill ${s.cls}`}>{s.label}</span></td>
                 <td>
                   <OrderFulfilment id={o.id} status={o.status}
                     pickedUpAt={o.picked_up_at ?? null} note={o.admin_note ?? null} />
+                  {manual && <div style={{ marginTop: 6 }}><ManualOrderDelete id={o.id} /></div>}
                 </td>
                 <td className="num">{formatCents(o.total_cents)}</td>
               </tr>
