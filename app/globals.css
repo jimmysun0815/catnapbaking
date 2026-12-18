@@ -1171,37 +1171,47 @@ img { max-width: 100%; }
 .week-override > summary { cursor: pointer; }
 
 /* ---------------------------------------------------- 圣诞首页头图（components/ChristmasHero.tsx） */
-.xmas-hero { background:
-    radial-gradient(circle at 10% 18%, rgba(168, 50, 45, .10), transparent 28%),
-    radial-gradient(circle at 92% 86%, rgba(47, 84, 62, .12), transparent 30%),
-    #f5f0e6; }
-.xmas-hero::before { /* 很淡的雪点 */
-  background-image: radial-gradient(rgba(255, 255, 255, .9) 1.2px, transparent 1.6px), radial-gradient(rgba(255, 255, 255, .7) 1px, transparent 1.4px);
-  background-position: 0 0, 23px 31px; background-size: 58px 58px, 71px 71px;
-  content: ""; inset: 0; opacity: .7; pointer-events: none; position: absolute; }
-.xmas-hero h1 { color: #2f4a3a; }
-.xmas-hero h1 em { color: #a8322d; display: inline-block; font-size: .46em; letter-spacing: -.02em; margin-top: 14px; }
-.xmas-dot { background: #a8322d; }
-.xmas-facts { display: flex; flex-wrap: wrap; gap: 14px 36px; margin: 30px 0 0; }
-.xmas-facts div { border-left: 2px solid #a8322d; padding-left: 12px; }
-.xmas-facts dt { color: #8a6853; font-size: 11px; letter-spacing: .12em; }
-.xmas-facts dd { color: #33241e; font-family: "Noto Serif SC", serif; font-size: 19px; margin: 4px 0 0; }
-.xmas-days { margin: 24px 0 32px; }
-.xmas-days p { color: #8a6853; font-size: 11px; letter-spacing: .12em; margin: 0 0 10px; }
-.xmas-days ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
-.xmas-days li { align-items: baseline; background: #fffaf1; border: 1px solid rgba(47, 74, 58, .22); border-radius: 100px; display: inline-flex; gap: 6px; padding: 7px 14px; }
-.xmas-days li strong { color: #2f4a3a; font-family: "Noto Serif SC", serif; font-size: 15px; font-weight: 600; }
-.xmas-days li span { color: #8a6853; font-size: 11px; }
-.xmas-button { background: #a8322d; font-size: 13px; padding: 14px 18px 14px 22px; }
-.xmas-button:hover { background: #8c2722; }
-.xmas-note { color: #8a6853; font-size: 11px; letter-spacing: .06em; margin: 14px 0 0; }
-.xmas-soldout { color: #a8322d; font-family: "Noto Serif SC", serif; font-size: 18px; }
-.xmas-frame { background: #2f4a3a; }
-.xmas-sticker { background: #a8322d; color: #fff5e4; }
-.xmas-sticker strong { font-size: 26px; letter-spacing: .04em; }
-@media (max-width: 680px) {
-  .xmas-hero h1 em { font-size: .5em; }
-  .xmas-facts { gap: 12px 24px; }
-  .xmas-facts dd { font-size: 16px; }
-  .xmas-sticker strong { font-size: 21px; }
+.xmas-hero { background: #1d2a22; color: #fff8ee; min-height: min(860px, calc(100vh - 80px)); overflow: hidden; position: relative; }
+.xmas-bg { inset: 0; position: absolute; }
+.xmas-bg-blur img { filter: blur(26px) brightness(.62) saturate(1.1); transform: scale(1.12); }
+/* 清晰原图占右边大半，左缘渐隐进模糊底 */
+.xmas-bg-sharp { left: auto; width: min(68%, 1100px);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 26%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 26%); }
+/* 左边压暗一点，白字才读得清 */
+.xmas-shade { background: linear-gradient(90deg, rgba(18, 14, 10, .72) 0, rgba(18, 14, 10, .5) 38%, rgba(18, 14, 10, 0) 62%), linear-gradient(0deg, rgba(18, 14, 10, .35), transparent 30%); inset: 0; pointer-events: none; position: absolute; }
+.xmas-copy { max-width: 720px; padding: 110px clamp(24px, 8vw, 132px) 90px; position: relative; z-index: 2; }
+.xmas-kicker { align-items: center; color: #f3d9b0; display: flex; font-size: 12px; gap: 10px; letter-spacing: .16em; margin-bottom: 28px; }
+.xmas-dot { background: #e0574c; border-radius: 50%; box-shadow: 0 0 10px rgba(224, 87, 76, .8); display: inline-block; height: 7px; width: 7px; }
+.xmas-hero h1 { color: #fff8ee; font-family: "Noto Serif SC", serif; font-size: clamp(54px, 7vw, 112px); font-weight: 600; letter-spacing: -.04em; line-height: 1.02; margin: 0; text-shadow: 0 4px 30px rgba(0, 0, 0, .35); }
+.xmas-accent { color: #ffb7a6; font-family: "Noto Serif SC", serif; font-size: clamp(22px, 2.3vw, 34px); margin: 18px 0 0; text-shadow: 0 2px 16px rgba(0, 0, 0, .4); }
+.xmas-lede { color: rgba(255, 248, 238, .86); font-size: 15px; line-height: 1.9; margin: 18px 0 0; max-width: 460px; }
+.xmas-facts { display: flex; flex-wrap: wrap; gap: 16px 40px; margin: 34px 0 0; }
+.xmas-facts div { border-left: 2px solid #e0574c; padding-left: 14px; }
+.xmas-facts dt { color: #f3d9b0; font-size: 12px; letter-spacing: .14em; }
+.xmas-facts dd { color: #fff8ee; font-family: "Noto Serif SC", serif; font-size: 22px; margin: 6px 0 0; }
+.xmas-days { margin: 28px 0 0; }
+.xmas-days p { color: #f3d9b0; font-size: 12px; letter-spacing: .14em; margin: 0 0 12px; }
+.xmas-days ul { display: flex; flex-wrap: wrap; gap: 10px; list-style: none; margin: 0; padding: 0; }
+.xmas-days li { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); align-items: baseline; background: rgba(255, 248, 238, .14); border: 1px solid rgba(255, 248, 238, .35); border-radius: 100px; display: inline-flex; gap: 7px; padding: 8px 16px; }
+.xmas-days li strong { color: #fff8ee; font-family: "Noto Serif SC", serif; font-size: 17px; font-weight: 600; }
+.xmas-days li span { color: #f3d9b0; font-size: 12px; }
+.xmas-cta { align-items: center; display: flex; flex-wrap: wrap; gap: 14px 20px; margin-top: 36px; }
+.xmas-button { align-items: center; background: #b8322b; border-radius: 100px; box-shadow: 0 10px 30px rgba(184, 50, 43, .45); color: #fff8ee; display: inline-flex; font-size: 15px; gap: 12px; letter-spacing: .04em; padding: 16px 22px 16px 26px; transition: transform .18s ease, background .18s ease; }
+.xmas-button:hover { background: #9c2620; transform: translateY(-2px); }
+.xmas-note { color: rgba(255, 248, 238, .75); font-size: 12px; letter-spacing: .06em; }
+.xmas-soldout { color: #ffb7a6; font-family: "Noto Serif SC", serif; font-size: 20px; }
+.xmas-textlink { color: #fff8ee; text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 900px) {
+  /* 竖屏：文字在上（模糊圣诞底），清晰礼盒图整张放在下面，上沿融进底色 */
+  .xmas-hero { display: flex; flex-direction: column; min-height: 0; }
+  .xmas-copy { max-width: none; order: 1; padding: 40px 22px 8px; }
+  .xmas-bg-sharp { aspect-ratio: 3 / 4; inset: auto; order: 2; position: relative; width: 100%;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 18%);
+            mask-image: linear-gradient(180deg, transparent 0, #000 18%); }
+  .xmas-shade { background: rgba(18, 14, 10, .38); bottom: auto; height: 62%; -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent); mask-image: linear-gradient(180deg, #000 70%, transparent); }
+  .xmas-facts { gap: 12px 26px; }
+  .xmas-facts dd { font-size: 17px; }
+  .xmas-days li { padding: 7px 13px; }
+  .xmas-days li strong { font-size: 15px; }
 }
