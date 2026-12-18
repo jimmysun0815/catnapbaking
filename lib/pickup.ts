@@ -1,4 +1,4 @@
-import { fmtDay, fmtSlot, shopParts } from "./time";
+import { fmtDateTime, fmtDay, fmtSlot, shopParts } from "./time";
 import type { Locale } from "./types";
 
 /**
@@ -41,11 +41,23 @@ export function isWeChatDay(startsAt: string): boolean {
 /** 下单页「之后再约」那一项的值。存进数据库是 slot_id = null */
 export const PICKUP_LATER = "later";
 
-/** 最早什么时候能取。顾客那边只写这一句，不写具体钟点 */
+/** 最早什么时候能取。批次没有时段时的兜底说法 */
 export const PICKUP_EARLIEST = {
   zh: "自取时间不早于周五 17:00",
   en: "Pickup is no earlier than Friday 5 PM",
 };
+
+/**
+ * 「自取时间不早于 12月22日 周二 18:00」：按这一批最早的时段写。
+ * 平常每周是周五 17:00；圣诞这种特殊批次取货日不在周五，写死的话会和时段对不上。
+ */
+export function pickupEarliest(slotStarts: string[], locale: Locale): string {
+  if (slotStarts.length === 0) return PICKUP_EARLIEST[locale];
+  const first = [...slotStarts].sort()[0];
+  return locale === "zh"
+    ? `自取时间不早于 ${fmtDateTime(first, locale)}`
+    : `Pickup is no earlier than ${fmtDateTime(first, locale)}`;
+}
 
 /** 周末取货日下面那一行 */
 export const PICKUP_TIME_BY_WECHAT = {

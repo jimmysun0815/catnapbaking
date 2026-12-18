@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowUpRight, ChevronRight, Clock3, MapPin, Sparkles, Star } from "lucide-react";
@@ -114,11 +115,13 @@ function fromPrice(batch: Batch, variant: Product["variants"][number], flavours:
 }
 
 export async function Home({
-  locale, batch, product, flavours, user = null, moreBatches = 0,
+  locale, batch, product, flavours, user = null, moreBatches = 0, hero,
 }: {
   locale: Locale; batch: Batch | null; product: Product; flavours: Flavour[]; user?: NavUser;
   /** 除本周外还开着、可以提前预订的批次数 */
   moreBatches?: number;
+  /** 节日期间换掉最上面的头图区（如圣诞）。不传就是常驻首页 */
+  hero?: ReactNode;
 }) {
   const [isTeaser, wechat] = await Promise.all([getIsTeaser(), getWeChatContact()]);
   const zh = locale === "zh";
@@ -149,6 +152,7 @@ export async function Home({
 
       <main>
         {/* ---------------------------------------------------- 主张 */}
+        {hero ?? (
         <section className="zh-hero hero-shell">
           <div className="hero-copy">
             <div className="kicker"><span className="kicker-dot" /> {c.kicker}</div>
@@ -202,6 +206,7 @@ export async function Home({
             </div>
           </div>
         </section>
+        )}
 
         {/* ---------------------------------------------------- 01 理念 */}
         <section className="zh-statement section-pad" id="why">
