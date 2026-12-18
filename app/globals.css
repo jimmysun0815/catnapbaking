@@ -1215,3 +1215,45 @@ img { max-width: 100%; }
   .xmas-days li { padding: 7px 13px; }
   .xmas-days li strong { font-size: 15px; }
 }
+
+/* --- 烘焙清单（主要在手机上看，数字放大） --- */
+.bake-total { align-items: baseline; background: #b65f3e; color: #f8eadb; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; padding: 18px 22px 20px; }
+.bake-total > span { font-size: 17px; }
+.bake-total > strong { font-family: "Noto Serif SC", serif; font-size: 76px; font-weight: 500; letter-spacing: -.04em; line-height: 1; }
+.bake-total-note { align-items: center; color: #f0c68c; display: flex; flex-basis: 100%; flex-wrap: wrap; font-size: 13px; gap: 12px; }
+.bake-total-note button { background: transparent; border: 1px solid currentColor; color: inherit; cursor: pointer; font: inherit; padding: 6px 12px; }
+.bake-section { margin-top: 38px; }
+.bake-lines { display: flex; flex-direction: column; margin-top: 12px; }
+.bake-line { align-items: center; border-bottom: 1px solid rgba(51,36,30,.12); display: flex; gap: 14px; justify-content: space-between; padding: 14px 0; }
+.bake-line.is-zero { opacity: .55; }
+.bake-line-name { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bake-line-name strong { font-size: 16px; font-weight: 500; }
+.bake-line-name small { color: #826b5a; font-size: 12.5px; line-height: 1.5; }
+.bake-line-name .bake-line-was { color: #b65f3e; }
+.bake-stepper { align-items: center; display: flex; flex-shrink: 0; gap: 6px; }
+.bake-stepper button { background: #ece1ce; border: 0; color: #33241e; cursor: pointer; font-size: 24px; height: 46px; line-height: 1; width: 46px; }
+.bake-stepper button:disabled { opacity: .35; }
+.bake-stepper output { font-family: "Noto Serif SC", serif; font-size: 34px; min-width: 52px; text-align: center; }
+.bake-more { margin-top: 14px; }
+.bake-more summary { color: #8a6853; cursor: pointer; font-size: 13.5px; padding: 8px 0; }
+.bake-recipes { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+.bake-recipe { background: #ece1ce; }
+.bake-recipe summary { align-items: center; cursor: pointer; display: flex; gap: 12px; justify-content: space-between; list-style: none; padding: 16px 18px; }
+.bake-recipe summary::-webkit-details-marker { display: none; }
+.bake-recipe summary::after { color: #8a6853; content: "▾"; font-size: 16px; transition: transform .18s ease; }
+.bake-recipe[open] summary::after { transform: rotate(180deg); }
+.bake-recipe-name { display: flex; flex-direction: column; font-size: 17px; font-weight: 500; gap: 3px; margin-right: auto; }
+.bake-recipe-name small { color: #826b5a; font-size: 13px; font-weight: 400; }
+.bake-recipe-portions { font-size: 16px; white-space: nowrap; }
+.bake-recipe-portions strong { font-family: "Noto Serif SC", serif; font-size: 44px; font-weight: 500; letter-spacing: -.03em; }
+.bake-ingredients { list-style: none; margin: 0; padding: 0 18px 10px; }
+.bake-ingredients li { align-items: baseline; border-top: 1px solid rgba(51,36,30,.12); display: flex; gap: 12px; justify-content: space-between; padding: 12px 0; }
+.bake-ingredients li > span { font-size: 17px; }
+.bake-ingredients b { font-family: "Noto Serif SC", serif; font-size: 32px; font-weight: 500; text-align: right; white-space: nowrap; }
+.bake-ingredients b small { color: #826b5a; font-family: "Noto Sans SC", sans-serif; font-size: 14px; }
+.bake-ingredients b em { color: #826b5a; display: block; font-family: "Noto Sans SC", sans-serif; font-size: 13px; font-style: normal; font-weight: 400; }
+.bake-ingredients-sum span, .bake-ingredients-sum b { color: #8a6853; }
+.bake-ingredients-sum b { font-size: 22px; }
+@media (min-width: 861px) {
+  .bake-recipes { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); align-items: start; }
+}
