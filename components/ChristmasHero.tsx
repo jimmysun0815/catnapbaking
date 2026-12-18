@@ -16,7 +16,7 @@ const COPY = {
   zh: {
     kicker: "Merry Christmas · 圣诞限定批次",
     title: "圣诞快乐",
-    accent: "圣诞批次，现在可以预订了",
+    accent: <>需要圣诞伴手礼？<br />现在就可以预订了！</>,
     lede: "把一盒不太甜的曲奇，带去今年的圣诞餐桌。送人、聚会、留给自己，都刚刚好。",
     facts: [
       { k: "截单", v: "12月22日 周二 15:00" },
@@ -38,7 +38,7 @@ const COPY = {
   en: {
     kicker: "Merry Christmas · Holiday bake",
     title: "Merry Christmas",
-    accent: "Our Christmas bake is open for orders",
+    accent: <>Need a Christmas gift?<br />Order now!</>,
     lede: "Bring a box of not-too-sweet cookies to this year's Christmas table. For gifting, for the party, or just for you.",
     facts: [
       { k: "Orders close", v: "Tue, Dec 22 · 3:00 PM" },
