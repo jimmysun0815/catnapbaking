@@ -1,5 +1,6 @@
 import { serviceClient } from "./supabase";
 import { normalizeCouponCode } from "./coupon-code";
+import type { LinkedCoupon } from "./promo-link";
 
 /**
  * 优惠券。
@@ -100,4 +101,30 @@ export function generateCode(prefix = "", length = 8): string {
     out += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
   }
   return (prefix ? `${prefix.toUpperCase().replace(/[^A-Z0-9]/g, "")}-` : "") + out;
+}
+
+/**
+ * 优惠码链接点进来时，下单页要知道这张券打几折，才能把每盒的价格划线显示。
+ * 先用 coupon_preview 判断现在能不能用（金额传一个够大的数绕过门槛，门槛另外显示），
+ * 能用再取折扣方式。不能用就当没带码，页面照常显示原价。
+ */
+export async function getLinkedCoupon(code: string | null | undefined): Promise<LinkedCoupon | null> {
+  if (!code) return null;
+  const db = serviceClient();
+  if (!db) return null;
+  const norm = normalizeCouponCode(code);
+  // 金额 × 百分比要放得进数据库的 int（上限约 21 亿），所以用 $10 万，不用更大的数
+  const r = await previewCoupon(norm, 10_000_000);
+  if (!r.ok || !r.couponId) return null;
+  const { data } = await db.from("coupons")
+    .select("code, kind, percent_off, amount_off_cents, min_subtotal_cents")
+    .eq("id", r.couponId).maybeSingle();
+  if (!data) return null;
+  return {
+    code: norm,
+    kind: data.kind,
+    percentOff: data.percent_off,
+    amountOffCents: data.amount_off_cents,
+    minSubtotalCents: data.min_subtotal_cents ?? 0,
+  };
 }

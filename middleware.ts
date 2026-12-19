@@ -1,5 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { normalizeCouponCode } from "@/lib/coupon-code";
+import { PROMO_COOKIE, PROMO_DAYS } from "@/lib/promo-link";
 import {
   classify, encodeTouch, decodeTouch, isBot,
   COOKIE, FIRST_TOUCH_DAYS, SESSION_DAYS,
@@ -20,6 +22,7 @@ export async function middleware(req: NextRequest) {
   // 归因只写 cookie，不查库 —— middleware 跑在每个请求上，
   // 加一次数据库往返会让全站慢下来。落库交给 /api/track，每会话一次。
   attachAttribution(req, res);
+  attachPromo(req, res);
 
   if (!url || !publishableKey) return res;
 
@@ -36,6 +39,8 @@ export async function middleware(req: NextRequest) {
 
   // 必须调用，否则 token 不会续期
   await supabase.auth.getUser();
+  // 续期 token 时 setAll 会重建 res，优惠码 cookie 再种一次，免得丢掉
+  attachPromo(req, res);
   return res;
 }
 
@@ -98,4 +103,20 @@ function attachAttribution(req: NextRequest, res: NextResponse): void {
   if (isNew || !prevFirst || (lastChanged && touch.channel !== "direct")) {
     res.cookies.set(COOKIE.pending, "1", { ...base, httpOnly: false, maxAge: 600 });
   }
+}
+
+/**
+ * 优惠码链接：任何页面带 ?code=XMAS20 进来，就把码记在 cookie 里。
+ * 顾客可能先落在首页、逛一圈、登录完再回下单页，链接参数早就丢了，cookie 还在。
+ * 这里只记下码，不查库；能不能用由下单页按数据库校验。
+ */
+function attachPromo(req: NextRequest, res: NextResponse): void {
+  const raw = req.nextUrl.searchParams.get("code");
+  if (!raw) return;
+  const code = normalizeCouponCode(raw);
+  if (!/^[A-Z0-9-]{1,40}$/.test(code)) return;
+  res.cookies.set(PROMO_COOKIE, code, {
+    path: "/", sameSite: "lax", httpOnly: true,
+    secure: req.nextUrl.protocol === "https:", maxAge: PROMO_DAYS * 86400,
+  });
 }

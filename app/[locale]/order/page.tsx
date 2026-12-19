@@ -16,6 +16,9 @@ import { getIsTeaser } from "@/lib/site-mode";
 import { cancelOpenOrdersFor } from "@/lib/orders";
 import { etransferVisibleTo } from "@/lib/etransfer-server";
 import { isConfigured } from "@/lib/supabase";
+import { cookies } from "next/headers";
+import { getLinkedCoupon } from "@/lib/coupons";
+import { PROMO_COOKIE } from "@/lib/promo-link";
 
 /** 「预订其他批次」里每一批的卡片 */
 function batchCards(locale: Locale, list: Batch[], mainId: string | null, params: Record<string, string>, flavours: Flavour[]): OtherBatchCard[] {
@@ -38,9 +41,9 @@ export default async function OrderPage({
   params, searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ cancelled?: string; failed?: string; batch?: string }>;
+  searchParams: Promise<{ cancelled?: string; failed?: string; batch?: string; code?: string }>;
 }) {
-  const [{ locale: raw }, { cancelled, failed, batch: wanted }] = await Promise.all([params, searchParams]);
+  const [{ locale: raw }, { cancelled, failed, batch: wanted, code: codeParam }, jar] = await Promise.all([params, searchParams, cookies()]);
   const locale = raw as Locale;
 
   // 预热期下单相关页面一律回首页
@@ -61,13 +64,17 @@ export default async function OrderPage({
     }
   }
 
-  const [{ main, others, params: linkParams }, picked, products, flavours, etransfer] = await Promise.all([
+  // 优惠码链接（?code=）带进来的码；登录跳转后参数没了，就看 middleware 存的 cookie
+  const promoCode = codeParam ?? jar.get(PROMO_COOKIE)?.value ?? null;
+
+  const [{ main, others, params: linkParams }, picked, products, flavours, etransfer, linkedCoupon] = await Promise.all([
     getOpenBatches(),
     // 链接里指定了批次（提前预订后面几批、或者店主单独发的链接）
     wanted ? getOpenBatch(wanted) : Promise.resolve(null),
     getProducts(), getFlavours(),
     // 没对外开放时只有管理员看得到（测试用）；演示模式当作管理员
     etransferVisibleTo(user?.isAdmin ?? !isConfigured),
+    getLinkedCoupon(promoCode).catch(() => null),
   ]);
 
   // 指定的那一批已经截单或关了：回到本周批次，并说一声
@@ -167,6 +174,7 @@ export default async function OrderPage({
         products={products}
         flavours={flavours}
         pricing={pricing}
+        linkedCoupon={linkedCoupon}
         signedIn={!!user}
         etransfer={etransfer}
         batchLink={ahead ? linkParams[batch.id] ?? batch.id : null}

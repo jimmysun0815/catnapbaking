@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { formatCents } from "@/lib/money";
 import { generateCode } from "@/lib/coupons";
+import { promoLink } from "@/lib/promo-link";
 
 export type CouponRow = {
   id: string; code: string; kind: "percent" | "amount";
@@ -42,6 +43,18 @@ export function CouponManager({ rows }: { rows: CouponRow[] }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  // 刚复制了哪张券的哪个链接；复制不了（非 https 等）时把链接直接显示出来让人手动复制
+  const [copied, setCopied] = useState<{ id: string; locale: "zh" | "en"; failed?: string } | null>(null);
+
+  async function copyLink(id: string, code: string, locale: "zh" | "en") {
+    const link = promoLink(window.location.origin, code, locale);
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied({ id, locale });
+    } catch {
+      setCopied({ id, locale, failed: link });
+    }
+  }
 
   const [code, setCode] = useState("");
   const [kind, setKind] = useState<"percent" | "amount">("percent");
@@ -207,6 +220,19 @@ export function CouponManager({ rows }: { rows: CouponRow[] }) {
                     <td>
                       <strong style={{ letterSpacing: ".06em" }}>{c.code}</strong>
                       {c.note && <div style={{ color: "#826b5a", fontSize: 11 }}>{c.note}</div>}
+                      {/* 优惠码链接：顾客点进来，下单页显示折后价，结账自动带上这个码 */}
+                      <div className="coupon-link-btns">
+                        <button type="button" className="link-btn" onClick={() => copyLink(c.id, c.code, "zh")}>
+                          {copied?.id === c.id && copied.locale === "zh" && !copied.failed ? "已复制 ✓" : "复制链接"}
+                        </button>
+                        <button type="button" className="link-btn" onClick={() => copyLink(c.id, c.code, "en")}>
+                          {copied?.id === c.id && copied.locale === "en" && !copied.failed ? "已复制 ✓" : "英文版"}
+                        </button>
+                      </div>
+                      {copied?.id === c.id && copied.failed && (
+                        <input className="field coupon-link-field" readOnly value={copied.failed}
+                          onFocus={(e) => e.currentTarget.select()} />
+                      )}
                     </td>
                     <td>{c.kind === "percent" ? `${c.percent_off}%` : formatCents(c.amount_off_cents ?? 0)}</td>
                     <td className="num">
