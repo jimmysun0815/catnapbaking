@@ -14,6 +14,7 @@ import type { Batch, Flavour, Locale, Product } from "@/lib/types";
 import { lineKey, mixComponents, mixLabel, offeredFlavours, splitMix } from "@/lib/mix";
 import { FlavourDialog, type FlavourDetail } from "./FlavourDialog";
 import { batchOrderPath } from "@/lib/batch-link";
+import { estimateDiscount, percentPrice, type LinkedCoupon } from "@/lib/promo-link";
 
 type Props = {
   locale: Locale;
@@ -23,6 +24,8 @@ type Props = {
   flavours: Flavour[];
   /** 每一行（规格 + 口味，键见 lib/mix.ts 的 lineKey）的实付价和划线原价，服务端按 lib/pricing.ts 算好传下来 */
   pricing: Record<string, PriceInfo>;
+  /** 从优惠码链接进来、且这张券现在能用：预填码，价格按折后显示 */
+  linkedCoupon?: LinkedCoupon | null;
   signedIn?: boolean;
   /** 能不能选 Interac e-Transfer。adminOnly = 还没对外开放，只有管理员看得到（测试） */
   etransfer?: { show: boolean; adminOnly: boolean };
@@ -61,7 +64,7 @@ const emailOk = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 const phoneOk = (v: string) => v.replace(/\D/g, "").length >= 7;
 
 export function OrderForm({
-  locale, batch, products, flavours, pricing, t, signedIn = false, prefill, notice = null, etransfer, batchLink = null,
+  locale, batch, products, flavours, pricing, linkedCoupon = null, t, signedIn = false, prefill, notice = null, etransfer, batchLink = null,
 }: Props) {
   const zh = locale === "zh";
   const router = useRouter();
@@ -89,7 +92,7 @@ export function OrderForm({
   const [gift, setGift] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [coupon, setCoupon] = useState("");
+  const [coupon, setCoupon] = useState(linkedCoupon?.code ?? "");
   const [payMethod, setPayMethod] = useState<"stripe" | "etransfer">("stripe");
   const [couponState, setCouponState] = useState<
     { ok: boolean; message: string; discount: number } | null
@@ -131,7 +134,8 @@ export function OrderForm({
         if (s.phone) setPhone((v) => v || s.phone!);
         if (s.email) setEmail((v) => v || s.email!);
         if (s.gift) setGift(s.gift);
-        if (s.coupon) setCoupon(s.coupon);
+        // 链接带来的码优先，不被上次草稿里的码盖掉
+        if (s.coupon && !linkedCoupon) setCoupon(s.coupon);
       }
     } catch { /* 隐私模式下 sessionStorage 可能不可用，当没存过 */ }
     setRestored(true);
@@ -159,6 +163,18 @@ export function OrderForm({
   const remaining = Math.max(0, batch.capacity_boxes - batch.boxes_taken);
   const boxes = Object.values(qty).reduce((a, b) => a + b, 0);
 
+  // 链接带来的券还在用（顾客没把码改掉）。百分比券且没有门槛时，每盒都直接显示折后价
+  const linkActive = !!linkedCoupon && normalizeCouponCode(coupon) === linkedCoupon.code;
+  const linkPct = linkActive && linkedCoupon?.kind === "percent" && linkedCoupon.minSubtotalCents === 0
+    ? linkedCoupon.percentOff ?? 0 : 0;
+  /** 展示用的价格：带着百分比券时原价划线、显示折后价。小计仍按券前价算，折扣在合计里单列 */
+  const showInfo = (i: PriceInfo): PriceInfo => {
+    if (!linkPct) return i;
+    const regular = i.original ?? i.price;
+    const price = percentPrice(i.price, linkPct);
+    return { price, original: regular, percentOff: Math.round((1 - price / regular) * 100) };
+  };
+
   // 点口味名字弹出的介绍框。只记住是哪一行，内容每次渲染现算，「已选几盒」才会跟着变
   const [openLine, setOpenLine] = useState<{ key: string; variantId: string; flavourId: string } | null>(null);
   const openDetail: FlavourDetail | null = (() => {
@@ -170,7 +186,7 @@ export function OrderForm({
       flavour: f,
       mixText: f.is_mix ? mixLabel(splitMix(v.cookie_count, components), locale) : null,
       parts: f.is_mix ? components : [],
-      price: infoOf(openLine.key, v.price_cents),
+      price: showInfo(infoOf(openLine.key, v.price_cents)),
       variantName: zh ? v.name_zh : v.name_en,
       inCart: qty[openLine.key] ?? 0,
       canAdd: boxes < remaining,
@@ -179,7 +195,9 @@ export function OrderForm({
   const subtotal = lines.reduce(
     (sum, l) => sum + (qty[l.key] ?? 0) * infoOf(l.key, l.variant.price_cents).price, 0
   );
-  const discount = couponState?.ok ? couponState.discount : 0;
+  // 还没校验完时先按券的规则估一个，页面上的合计不会先显示原价再跳；校验结果回来以它为准
+  const discount = couponState ? (couponState.ok ? couponState.discount : 0)
+    : linkActive && linkedCoupon ? estimateDiscount(linkedCoupon, subtotal) : 0;
   const total = Math.max(subtotal - discount, 0);
   const overCapacity = boxes > remaining;
 
@@ -235,6 +253,15 @@ export function OrderForm({
     }
   }
 
+  // 链接带来的码：选好数量就自动应用，改数量后自动重新校验
+  useEffect(() => {
+    if (!linkActive || boxes === 0 || couponState || couponBusy) return;
+    const id = setTimeout(() => { void applyCoupon(); }, 400);
+    return () => clearTimeout(id);
+    // applyCoupon 每次渲染都是新函数，放进依赖会每次渲染都重排
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkActive, boxes, qty, couponState, couponBusy]);
+
   /** 接口返回的是内部错误码，翻成顾客看得懂、知道下一步怎么办的话 */
   function explain(code: string | undefined, left?: number): string {
     switch (code) {
@@ -276,7 +303,8 @@ export function OrderForm({
         body: JSON.stringify({
           locale, batchId: batch.id, slotId,
           contact: { name: name.trim(), phone: phone.trim(), email: email.trim(), giftMessage: gift.trim() || null },
-          couponCode: couponState?.ok ? normalizeCouponCode(coupon) : null,
+          // 链接带来的码在自动校验回来之前就点了结账，也照样带上；结账接口会再校验一次
+          couponCode: couponState?.ok || (linkActive && !couponState) ? normalizeCouponCode(coupon) : null,
           items: cartItems(),
           paymentMethod: etransfer?.show ? payMethod : "stripe",
         }),
@@ -374,6 +402,12 @@ export function OrderForm({
                 ? "标价就是到手价。整盒曲奇免 GST，结账时不会再加任何税费。"
                 : "The price you see is the price you pay. Boxed cookies are GST zero-rated, so no tax is added at checkout."}
             </p>
+            {linkActive && linkedCoupon && (
+              <p className="tax-free-note promo-note">
+                <b>{zh ? "优惠" : "Promo"}</b>
+                <span>{promoText(linkedCoupon, locale, !!linkPct)}</span>
+              </p>
+            )}
             {products.map((p) => (
               <section key={p.id} className="product-block">
                 {/* 只卖一种商品时不加标题，页面和以前一样干净 */}
@@ -395,7 +429,7 @@ export function OrderForm({
                 {p.variants.map((v) => {
                   // 各口味价格一样时，价格只在规格那一行写一次；不一样时每个口味各写各的，规格行写最低价「起」
                   const rowKeys = byFlavour ? batchFlavours.map((f) => lineKey(v.id, f.id)) : [lineKey(v.id)];
-                  const rowInfos = rowKeys.map((k) => infoOf(k, v.price_cents));
+                  const rowInfos = rowKeys.map((k) => showInfo(infoOf(k, v.price_cents)));
                   const uniform = rowInfos.every((r) =>
                     r.price === rowInfos[0].price && r.original === rowInfos[0].original);
                   const info = uniform ? rowInfos[0] : rowInfos.reduce((a, b) => (b.price < a.price ? b : a));
@@ -448,7 +482,7 @@ export function OrderForm({
                           {batchFlavours.map((f) => {
                             const fName = zh ? f.name_zh : f.name_en;
                             const key = lineKey(v.id, f.id);
-                            const fi = infoOf(key, v.price_cents);
+                            const fi = showInfo(infoOf(key, v.price_cents));
                             return (
                               <div key={f.id} className="flavour-row">
                                 {/* 名字和小圆图都能点，弹出这个口味的大图和介绍 */}
@@ -696,7 +730,10 @@ export function OrderForm({
         {error && <p className="checkout-bar-error" role="alert">{error}</p>}
         <div className="checkout-bar-row">
           <div className="checkout-bar-total">
-            <strong>{formatCents(total, locale)}</strong>
+            <strong>
+              {discount > 0 && <s className="checkout-bar-was">{formatCents(subtotal, locale)}</s>}
+              {formatCents(total, locale)}
+            </strong>
             <span>
               {boxes === 0
                 ? (zh ? "还没选口味" : "Nothing picked yet")
@@ -714,4 +751,23 @@ export function OrderForm({
       </div>
     </>
   );
+}
+
+/** 「已带上优惠码 XMAS20：全部 8 折，下面已是折后价」 */
+function promoText(c: LinkedCoupon, locale: Locale, perBox: boolean): string {
+  const zh = locale === "zh";
+  const min = c.minSubtotalCents > 0
+    ? (zh ? `，满 ${formatCents(c.minSubtotalCents, locale)} 可用` : ` on orders of ${formatCents(c.minSubtotalCents, locale)}+`)
+    : "";
+  if (c.kind === "percent") {
+    const pct = c.percentOff ?? 0;
+    const zhe = String((100 - pct) / 10);
+    return zh
+      ? `已带上优惠码 ${c.code}：全部 ${zhe} 折${min}。${perBox ? "下面已是折后价，" : ""}结账时自动使用。`
+      : `Code ${c.code} applied: ${pct}% off${min}. ${perBox ? "Prices below already include it. " : ""}It's used automatically at checkout.`;
+  }
+  const amt = formatCents(c.amountOffCents ?? 0, locale);
+  return zh
+    ? `已带上优惠码 ${c.code}：下单立减 ${amt}${min}，结账时自动使用。`
+    : `Code ${c.code} applied: ${amt} off${min}. It's used automatically at checkout.`;
 }

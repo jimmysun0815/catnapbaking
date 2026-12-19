@@ -1257,3 +1257,16 @@ img { max-width: 100%; }
 @media (min-width: 861px) {
   .bake-recipes { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); align-items: start; }
 }
+
+/* --- 优惠码链接 --- */
+.promo-note { background: rgba(182,95,62,.1); border-left-color: #b65f3e; }
+.promo-note b { color: #b65f3e; }
+.en-site .promo-note { background: rgba(239,113,89,.12); border-left-color: #ef7159; }
+.en-site .promo-note b { color: #ef7159; }
+.checkout-bar-was { color: #8a6853; font-family: inherit; font-size: 13px; font-weight: 400; margin-right: 6px; }
+.en-site .checkout-bar-was { color: #b8b6bf; }
+.coupon-link-btns { display: flex; gap: 12px; margin-top: 6px; white-space: nowrap; }
+.coupon-link-field { font-size: 11px; margin-top: 6px; min-width: 240px; padding: 6px 8px; }
+/* 划线原价放在现价上面一行，手机上一行放不下两个价格加加减号 */
+.flavour-row-price.is-sale { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
+.flavour-row-price.is-sale s { margin-right: 0; }
