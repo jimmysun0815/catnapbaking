@@ -5,13 +5,24 @@ import type { Locale } from "./types";
  * 具体取货地点。只出现在给顾客的邮件里（订单确认、取货提醒），
  * 网站页面上只写大概区域，不公开门牌号。
  *
- * 换地方了改这里，两张图在 public/brand/ 下，替换同名文件即可（保持 800×700）。
+ * 周五在厨房取（PICKUP_DETAIL），周六、周日在 Richmond Centre 取（WEEKEND_PICKUP_DETAIL）。
+ * 换地方了改这里，图在 public/brand/ 下，替换同名文件即可（保持 800×700）。
  */
+export type PickupPlace = {
+  address: string;
+  /** 地址上面一行，说清楚在哪个门。没有就不写 */
+  spot?: { zh: string; en: string };
+  mapsUrl: string;
+  photos: Array<{ src: string; zh: string; en: string }>;
+};
+
+const mapsUrl = (q: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+
 const ADDRESS = "170-7771 Westminster Hwy, Richmond, BC V6X 3Y5";
 
-export const PICKUP_DETAIL = {
+export const PICKUP_DETAIL: PickupPlace = {
   address: ADDRESS,
-  mapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ADDRESS)}`,
+  mapsUrl: mapsUrl(ADDRESS),
   photos: [
     {
       src: "/brand/pickup-aerial.jpg",
@@ -25,6 +36,34 @@ export const PICKUP_DETAIL = {
     },
   ],
 };
+
+const WEEKEND_ADDRESS = "6551 Number 3 Rd Unit 1408, Richmond, BC V6Y 2B6";
+
+export const WEEKEND_PICKUP_DETAIL: PickupPlace = {
+  address: WEEKEND_ADDRESS,
+  spot: {
+    zh: "Richmond Centre 商场里 Sport Chek 朝 Park Rd 的门口",
+    en: "Sport Chek in Richmond Centre — the door facing Park Rd",
+  },
+  mapsUrl: mapsUrl(`Sport Chek Richmond Centre, ${WEEKEND_ADDRESS}`),
+  photos: [
+    {
+      src: "/brand/pickup-weekend-map.jpg",
+      zh: "Sport Chek 在商场西南角，门朝 Park Rd",
+      en: "Sport Chek is at the southwest corner of the mall, door facing Park Rd",
+    },
+    {
+      src: "/brand/pickup-weekend-door.jpg",
+      zh: "门口外面有个绿色头盔雕塑",
+      en: "Look for the green helmet sculpture outside the door",
+    },
+  ],
+};
+
+/** 按取货时段选地点：周末在 Richmond Centre，其余在厨房 */
+export function pickupPlace(startsAt: string): PickupPlace {
+  return isWeChatDay(startsAt) ? WEEKEND_PICKUP_DETAIL : PICKUP_DETAIL;
+}
 
 // ---------------------------------------------------------------- 取货时间的显示
 //

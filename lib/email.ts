@@ -7,7 +7,7 @@ import { fmtDay, fmtSlot } from "./time";
 import type { Locale } from "./types";
 import { ITEMS_WITH_FLAVOUR, itemLabel, shortOrderNo } from "./order-label";
 import { C, SANS, SERIF, button, emailLayout, esc, eyebrow, field, heading, panel, para } from "./email-layout";
-import { PICKUP_DETAIL, fmtPickup, isWeChatDay, pickupEarliest } from "./pickup";
+import { PICKUP_DETAIL, WEEKEND_PICKUP_DETAIL, fmtPickup, isWeChatDay, pickupEarliest, pickupPlace, type PickupPlace } from "./pickup";
 
 /** 邮件标题下的摘要用：周五写日期加钟点，周末只写日期 */
 function shortWhen(slot: { starts_at: string; ends_at: string } | null | undefined, locale: Locale): string {
@@ -119,24 +119,36 @@ function pickupPanel(order: OrderRow, locale: Locale): string {
       return zh ? `（${earliest}）` : ` (${earliest})`;
     })() : "");
   const note = zh ? order.batches?.pickup_note_zh : order.batches?.pickup_note_en;
-  // 邮件里写具体地址（网站上只写大概区域）
-  const address = `${esc(PICKUP_DETAIL.address)}
-    <div style="margin-top:6px"><a href="${PICKUP_DETAIL.mapsUrl}" style="font-family:${SANS};font-size:13px;color:${C.clay}">${zh ? "在地图中打开 ↗" : "Open in Maps ↗"}</a></div>`;
+  // 邮件里写具体地址（网站上只写大概区域）。周五在厨房，周末在 Richmond Centre；
+  // 还没约日子的单两处都列出来，标明哪天去哪
+  const places: Array<{ label?: string; place: PickupPlace }> = order.pickup_slots
+    ? [{ place: pickupPlace(order.pickup_slots.starts_at) }]
+    : [
+      { label: zh ? "周五取货" : "Friday pickup", place: PICKUP_DETAIL },
+      { label: zh ? "周六、周日取货" : "Saturday & Sunday pickup", place: WEEKEND_PICKUP_DETAIL },
+    ];
+  const location = places.map(({ label, place }, i) => {
+    const address = (label ? `<div style="font-family:${SANS};font-size:13px;font-weight:700;color:${C.clay};margin:${i ? "18px" : "0"} 0 4px">${esc(label)}</div>` : "")
+      + (place.spot ? `<div style="font-weight:700;margin-bottom:4px">${esc(zh ? place.spot.zh : place.spot.en)}</div>` : "")
+      + `${esc(place.address)}
+    <div style="margin-top:6px"><a href="${place.mapsUrl}" style="font-family:${SANS};font-size:13px;color:${C.clay}">${zh ? "在地图中打开 ↗" : "Open in Maps ↗"}</a></div>`
+      + pickupPhotos(place, locale);
+    return address;
+  }).join("");
   return panel(
     field(zh ? "取货时间" : "Pickup time", esc(when)) +
-    field(zh ? "取货地点" : "Pickup location", address, true) +
-    pickupPhotos(locale) +
+    field(zh ? "取货地点" : "Pickup location", location, true) +
     (note ? `<div style="font-family:${SANS};font-size:13px;line-height:1.75;color:${C.soft};margin-top:16px;padding-top:12px;border-top:1px solid ${C.line}">${esc(note)}</div>` : "")
   );
 }
 
 /**
- * 地址下面并排两张一样大的图：航拍示意、门口实景。
- * 两张原图都裁成 800×700，单元格各占一半宽，所以显示出来一样大。
+ * 地址下面并排两张一样大的图：地图示意、门口实景。
+ * 原图都裁成 800×700，单元格各占一半宽，所以显示出来一样大。
  */
-function pickupPhotos(locale: Locale): string {
+function pickupPhotos(place: PickupPlace, locale: Locale): string {
   const zh = locale === "zh";
-  const cells = PICKUP_DETAIL.photos.map((p, i) => `
+  const cells = place.photos.map((p, i) => `
     <td width="50%" valign="top" style="padding:${i === 0 ? "0 6px 0 0" : "0 0 0 6px"}">
       <a href="${SITE_URL}${p.src}" style="text-decoration:none">
         <img src="${SITE_URL}${p.src}" width="240" alt="${esc(zh ? p.zh : p.en)}"
