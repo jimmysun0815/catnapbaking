@@ -7,7 +7,7 @@ import { fmtDay, fmtSlot } from "./time";
 import type { Locale } from "./types";
 import { ITEMS_WITH_FLAVOUR, itemLabel, shortOrderNo } from "./order-label";
 import { C, SANS, SERIF, button, emailLayout, esc, eyebrow, field, heading, panel, para } from "./email-layout";
-import { PICKUP_DETAIL, WEEKEND_PICKUP_DETAIL, fmtPickup, isWeChatDay, pickupEarliest, pickupPlace, type PickupPlace } from "./pickup";
+import { PICKUP_DETAIL, WEEKEND_PICKUP_DETAIL, fmtPickup, isWeChatDay, pickupEarliest, type PickupPlace } from "./pickup";
 
 /** 邮件标题下的摘要用：周五写日期加钟点，周末只写日期 */
 function shortWhen(slot: { starts_at: string; ends_at: string } | null | undefined, locale: Locale): string {
@@ -119,16 +119,13 @@ function pickupPanel(order: OrderRow, locale: Locale): string {
       return zh ? `（${earliest}）` : ` (${earliest})`;
     })() : "");
   const note = zh ? order.batches?.pickup_note_zh : order.batches?.pickup_note_en;
-  // 邮件里写具体地址（网站上只写大概区域）。周五在厨房，周末在 Richmond Centre；
-  // 还没约日子的单两处都列出来，标明哪天去哪
-  const places: Array<{ label?: string; place: PickupPlace }> = order.pickup_slots
-    ? [{ place: pickupPlace(order.pickup_slots.starts_at) }]
-    : [
-      { label: zh ? "周五取货" : "Friday pickup", place: PICKUP_DETAIL },
-      { label: zh ? "周六、周日取货" : "Saturday & Sunday pickup", place: WEEKEND_PICKUP_DETAIL },
-    ];
+  // 邮件里写具体地址（网站上只写大概区域）。不管选了哪天，两处取货点都列出来，标明哪天去哪
+  const places: Array<{ label: string; place: PickupPlace }> = [
+    { label: zh ? "周五 18:00 之后" : "Friday, after 6 PM", place: PICKUP_DETAIL },
+    { label: zh ? "周六、周日" : "Saturday & Sunday", place: WEEKEND_PICKUP_DETAIL },
+  ];
   const location = places.map(({ label, place }, i) => {
-    const address = (label ? `<div style="font-family:${SANS};font-size:13px;font-weight:700;color:${C.clay};margin:${i ? "18px" : "0"} 0 4px">${esc(label)}</div>` : "")
+    const address = `<div style="font-family:${SANS};font-size:13px;font-weight:700;color:${C.clay};margin:${i ? "18px" : "0"} 0 4px">${esc(label)}</div>`
       + (place.spot ? `<div style="font-weight:700;margin-bottom:4px">${esc(zh ? place.spot.zh : place.spot.en)}</div>` : "")
       + `${esc(place.address)}
     <div style="margin-top:6px"><a href="${place.mapsUrl}" style="font-family:${SANS};font-size:13px;color:${C.clay}">${zh ? "在地图中打开 ↗" : "Open in Maps ↗"}</a></div>`
@@ -402,8 +399,8 @@ export function sampleOrder(): OrderRow {
     ],
     batches: {
       pickup_address: "Richmond, BC（下单后邮件告知具体地址）",
-      pickup_note_zh: "取货时请报订单号。请在五天之内享用。",
-      pickup_note_en: "Give your order number at pickup. Best enjoyed within 5 days.",
+      pickup_note_zh: "取货时请报订单号。请在七天之内享用。",
+      pickup_note_en: "Give your order number at pickup. Best enjoyed within 7 days.",
     },
     pickup_slots: { starts_at: day.toISOString(), ends_at: new Date(day.getTime() + 3600_000).toISOString() },
   };

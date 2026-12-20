@@ -256,7 +256,7 @@ const termsZh: LegalDoc = {
       h: "食品与过敏原",
       p: [
         "所有产品均为手工制作，每款的过敏原会在包装上标注。我们的厨房会同时处理多种原料，无法保证产品完全不含微量过敏原。如有严重过敏，请在下单前联系我们。",
-        "请在收到后五天之内享用。",
+        "请在收到后七天之内享用。",
       ],
     },
     {
@@ -337,7 +337,7 @@ const termsEn: LegalDoc = {
       h: "Food and allergens",
       p: [
         "Everything is handmade, and the allergens in each product are listed on its packaging. Our kitchen handles many ingredients, so we cannot guarantee that any product is free of traces of allergens. If you have a severe allergy, please contact us before ordering.",
-        "Best enjoyed within five days.",
+        "Best enjoyed within seven days.",
       ],
     },
     {

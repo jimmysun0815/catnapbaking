@@ -7,7 +7,7 @@ import { shopParts } from "@/lib/time";
 /**
  * 后台预览邮件长什么样：/admin/email-preview?type=receipt&lang=zh&pickup=weekend
  * 用示例订单渲染，不发信、不查真实订单。
- * pickup：fri（周五，厨房）/ weekend（周六，Richmond Centre）/ later（之后再约，两处都列）；
+ * pickup：fri（周五）/ weekend（周六）/ later（之后再约），只影响取货时间那一行，地点两处都列；
  * 不传就用示例订单默认的两天后。
  */
 function nextShopWeekday(weekday: number, utcHour: number): string {

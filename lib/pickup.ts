@@ -5,7 +5,8 @@ import type { Locale } from "./types";
  * 具体取货地点。只出现在给顾客的邮件里（订单确认、取货提醒），
  * 网站页面上只写大概区域，不公开门牌号。
  *
- * 周五在厨房取（PICKUP_DETAIL），周六、周日在 Richmond Centre 取（WEEKEND_PICKUP_DETAIL）。
+ * 周五 18:00 之后在厨房取（PICKUP_DETAIL），周六、周日在 Richmond Centre 取（WEEKEND_PICKUP_DETAIL）。
+ * 邮件里两处都列出来。
  * 换地方了改这里，图在 public/brand/ 下，替换同名文件即可（保持 800×700）。
  */
 export type PickupPlace = {
@@ -60,14 +61,9 @@ export const WEEKEND_PICKUP_DETAIL: PickupPlace = {
   ],
 };
 
-/** 按取货时段选地点：周末在 Richmond Centre，其余在厨房 */
-export function pickupPlace(startsAt: string): PickupPlace {
-  return isWeChatDay(startsAt) ? WEEKEND_PICKUP_DETAIL : PICKUP_DETAIL;
-}
-
 // ---------------------------------------------------------------- 取货时间的显示
 //
-// 周五：后台设的时段照常显示钟点（如 17:00–17:30）。
+// 周五：后台设的时段照常显示钟点（如 18:00–18:30）。
 // 周六、周日：每天一个时段，只写日期，具体几点微信约。时段里存的钟点只用来排序和发提醒。
 // 另外永远有一个「之后联系约时间」（不占时段）。
 
@@ -82,13 +78,13 @@ export const PICKUP_LATER = "later";
 
 /** 最早什么时候能取。批次没有时段时的兜底说法 */
 export const PICKUP_EARLIEST = {
-  zh: "自取时间不早于周五 17:00",
-  en: "Pickup is no earlier than Friday 5 PM",
+  zh: "自取时间不早于周五 18:00",
+  en: "Pickup is no earlier than Friday 6 PM",
 };
 
 /**
  * 「自取时间不早于 12月22日 周二 18:00」：按这一批最早的时段写。
- * 平常每周是周五 17:00；圣诞这种特殊批次取货日不在周五，写死的话会和时段对不上。
+ * 平常每周是周五 18:00；圣诞这种特殊批次取货日不在周五，写死的话会和时段对不上。
  */
 export function pickupEarliest(slotStarts: string[], locale: Locale): string {
   if (slotStarts.length === 0) return PICKUP_EARLIEST[locale];

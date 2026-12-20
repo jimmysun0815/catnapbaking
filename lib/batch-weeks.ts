@@ -2,15 +2,15 @@ import { shopParts } from "./time";
 
 /**
  * 每周批次的固定节奏（店铺时间）：
- *   周六 0:00 开单 → 周五 15:00 截单 → 同一个周五 17:00 起自取，每半小时一个时段。
+ *   周六 0:00 开单 → 周五 15:00 截单 → 同一个周五 18:00 起自取，每半小时一个时段。
  * 后台新建批次只要选「哪一周」，其余按这里自动填好；表单里仍然可以改。
  */
 export const WEEK_RULE = {
   opensHour: 0,          // 周六 0 点
   closesHour: 15,        // 周五下午 3 点
-  slotStartHour: 17,     // 周五下午 5 点起自取
+  slotStartHour: 18,     // 周五晚上 6 点起自取
   slotMinutes: 30,
-  slotCount: 6,          // 17:00–20:00
+  slotCount: 4,          // 18:00–20:00
   slotMaxOrders: 6,
 } as const;
 

@@ -94,8 +94,8 @@ export const BATCHES: Batch[] = [
     capacity_boxes: 80,
     boxes_taken: 47,
     pickup_address: "Richmond, BC（下单后邮件告知具体地址）",
-    pickup_note_zh: "取货时请报订单号。请在五天之内享用。",
-    pickup_note_en: "Give your order number at pickup. Best enjoyed within 5 days.",
+    pickup_note_zh: "取货时请报订单号。请在七天之内享用。",
+    pickup_note_en: "Give your order number at pickup. Best enjoyed within 7 days.",
     slots: [
       // 周五按钟点分段，周六周日各一整天（顾客那边写「具体时间微信联系」）
       { id: "s-1", starts_at: at(FRI, 18), ends_at: at(FRI, 19), max_orders: 12, orders_taken: 12 },
@@ -119,8 +119,8 @@ export const BATCHES: Batch[] = [
     capacity_boxes: 80,
     boxes_taken: w === 1 ? 12 : 0,
     pickup_address: "Richmond, BC（下单后邮件告知具体地址）",
-    pickup_note_zh: "取货时请报订单号。请在五天之内享用。",
-    pickup_note_en: "Give your order number at pickup. Best enjoyed within 5 days.",
+    pickup_note_zh: "取货时请报订单号。请在七天之内享用。",
+    pickup_note_en: "Give your order number at pickup. Best enjoyed within 7 days.",
     slots: [
       { id: `s-${w}-1`, starts_at: at(FRI + 7 * w, 18), ends_at: at(FRI + 7 * w, 21), max_orders: 30, orders_taken: 0 },
       { id: `s-${w}-2`, starts_at: at(FRI + 7 * w + 1, 10), ends_at: at(FRI + 7 * w + 1, 21), max_orders: 40, orders_taken: 0 },
