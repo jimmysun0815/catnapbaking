@@ -23,8 +23,8 @@ export function BatchForm({ flavours, dbReady, weeks, takenFridays = [] }: {
     opens_at: first?.opensAt ?? "", closes_at: first?.closesAt ?? "",
     capacity_boxes: 80,
     pickup_address: "Richmond, BC（下单后邮件告知具体地址）",
-    pickup_note_zh: "取货时请报订单号。请在五天之内享用。",
-    pickup_note_en: "Give your order number at pickup. Best enjoyed within 5 days.",
+    pickup_note_zh: "取货时请报订单号。请在七天之内享用。",
+    pickup_note_en: "Give your order number at pickup. Best enjoyed within 7 days.",
     pickup_date: first?.friday ?? "",
     slot_start_hour: WEEK_RULE.slotStartHour as number,
     slot_count: WEEK_RULE.slotCount as number,
@@ -189,7 +189,7 @@ export function BatchForm({ flavours, dbReady, weeks, takenFridays = [] }: {
           </div>
         </div>
         <p className="admin-sub" style={{ marginTop: 10 }}>
-          默认：17 点起、每段 30 分钟、6 段 → 17:00–17:30、17:30–18:00 … 19:30–20:00。想延长到更晚就把段数调大
+          默认：18 点起、每段 30 分钟、4 段 → 18:00–18:30、18:30–19:00 … 19:30–20:00。想延长到更晚就把段数调大
         </p>
         <label className="check-row" style={{ marginTop: 14 }}>
           <input type="checkbox" checked={f.include_weekend}
