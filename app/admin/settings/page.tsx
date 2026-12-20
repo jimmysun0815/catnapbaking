@@ -67,6 +67,9 @@ export default async function SettingsAdmin() {
         <p className="admin-sub" style={{ marginTop: 14 }}>
           看邮件长什么样（用示例订单，不会发出）：
           {" "}<a className="link-btn" href="/admin/email-preview?type=receipt&lang=zh" target="_blank">订单确认</a>
+          {"（"}<a className="link-btn" href="/admin/email-preview?type=receipt&lang=zh&pickup=fri" target="_blank">周五取</a>
+          {" · "}<a className="link-btn" href="/admin/email-preview?type=receipt&lang=zh&pickup=weekend" target="_blank">周末取</a>
+          {" · "}<a className="link-btn" href="/admin/email-preview?type=receipt&lang=zh&pickup=later" target="_blank">之后再约</a>{"）"}
           {" · "}<a className="link-btn" href="/admin/email-preview?type=receipt&lang=en" target="_blank">英文版</a>
           {" · "}<a className="link-btn" href="/admin/email-preview?type=reminder&lang=zh" target="_blank">取货提醒</a>
           {" · "}<a className="link-btn" href="/admin/email-preview?type=test" target="_blank">测试邮件</a>
