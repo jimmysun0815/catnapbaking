@@ -80,6 +80,14 @@ function orderNumber(order: OrderRow, locale: Locale): string {
   </tr></table>`;
 }
 
+/** 订单号下面的加粗提示：取货前先联系。微信或直接回复邮件（reply_to 是联系邮箱）都行 */
+function contactFirst(locale: Locale): string {
+  const zh = locale === "zh";
+  return `<div style="font-family:${SANS};font-size:16px;line-height:1.6;font-weight:700;color:${C.cocoa};text-align:center;margin:14px 0 0;padding:12px 14px;border:1.5px solid ${C.clay}">
+    ${zh ? "取货请提前与我们联系，微信或者回复本邮件都可以。" : "Please contact us before pickup — on WeChat or by replying to this email."}
+  </div>`;
+}
+
 function itemsTable(order: OrderRow, locale: Locale): string {
   const zh = locale === "zh";
   const td = `font-family:${SANS};font-size:15px;color:${C.cocoa};padding:11px 0;border-bottom:1px solid ${C.line}`;
@@ -162,9 +170,6 @@ function wechatBlock(w: WeChatContact, locale: Locale): string {
   const zh = locale === "zh";
   return `<div style="border-top:1px solid ${C.line};margin:26px 0 0;padding:20px 0 0">
     <div style="font-family:${SERIF};font-size:17px;color:${C.cocoa};margin:0 0 6px">${zh ? "添加不太甜研究所的微信" : "Add Cat Nap Baking on WeChat"}</div>
-    <div style="font-family:${SANS};font-size:13px;line-height:1.75;color:${C.soft}">
-      ${zh ? "如需调整取货时间或咨询订单，可通过微信与我们联系。" : "For pickup changes or questions about your order, reach us on WeChat."}
-    </div>
     ${w.wechatId ? `<div style="font-family:${SANS};font-size:14px;color:${C.soft};margin:12px 0 0">
       ${zh ? "微信号" : "WeChat ID"}&nbsp;&nbsp;<b style="font-size:16px;letter-spacing:.04em;color:${C.cocoa}">${esc(w.wechatId)}</b>
     </div>` : ""}
@@ -202,6 +207,7 @@ export function receiptEmail(order: OrderRow, locale: Locale, wechat: WeChatCont
         ? "付款已经收到。曲奇会在取货当天新鲜烤好，按下面的时间来取就行。"
         : "Payment received. Your cookies are baked fresh for pickup day — see you at the time below."), { muted: true }) +
     orderNumber(order, locale) +
+    contactFirst(locale) +
     itemsTable(order, locale) +
     (order.gift_message ? `<div style="height:14px"></div>` + para(`${zh ? "礼品留言" : "Gift message"}：${esc(order.gift_message)}`, { muted: true, size: 13 }) : "") +
     pickupPanel(order, locale) +
@@ -236,8 +242,8 @@ export function reminderEmail(order: OrderRow, locale: Locale, wechat: WeChatCon
       ? (zh ? "明天就可以来取了，按微信里约好的时间来就好。" : "They're ready tomorrow. Come by at the time we arranged on WeChat.")
       : (zh ? "曲奇明天新鲜出炉，按你选的时间来就好。" : "They come out of the oven tomorrow. Come by at the time you picked."), { muted: true }) +
     orderNumber(order, locale) +
+    contactFirst(locale) +
     pickupPanel(order, locale) +
-    para(zh ? "如需调整取货时间，请提前通过微信与我们联系。" : "If you need to change your pickup time, please contact us on WeChat in advance.", { muted: true, size: 13 }) +
     wechatBlock(wechat, locale);
 
   return {
