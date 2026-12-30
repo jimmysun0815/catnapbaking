@@ -11,7 +11,8 @@ import { CatMarkLarge } from "@/components/BrandMark";
 import { Waitlist } from "@/components/Waitlist";
 import { getIsTeaser } from "@/lib/site-mode";
 import type { Batch, Flavour, Locale, Product } from "@/lib/types";
-import { fmtSlot } from "@/lib/time";
+import { fmtDay, fmtSlot } from "@/lib/time";
+import { batchOrderPath, beforeClose, pickupSpan } from "@/lib/batch-link";
 import { isWeChatDay } from "@/lib/pickup";
 import { getWeChatContact } from "@/lib/contact";
 import { WeChatCard } from "@/components/WeChatCard";
@@ -32,6 +33,9 @@ const COPY = {
     kicker: "Richmond · Vancouver / 手工现烤",
     notifyCta: "订阅开业通知",
     recipeLink: "了解我们的配方",
+    heroPickup: "取货",
+    heroPickupTbd: "时间微信联系",
+    heroOrder: "去下单",
     proofRecipe: "独家配方",
     proofTexture: "外脆内软",
     proofOpen: "本期预订中",
@@ -71,6 +75,9 @@ const COPY = {
     kicker: "Richmond · Vancouver / Baked by hand",
     notifyCta: "Get notified when we open",
     recipeLink: "About our recipe",
+    heroPickup: "Pickup",
+    heroPickupTbd: "arranged on WeChat",
+    heroOrder: "Order",
     proofRecipe: "Our own recipe",
     proofTexture: "Crisp outside, soft inside",
     proofOpen: "Taking orders this bake",
@@ -115,9 +122,12 @@ function fromPrice(batch: Batch, variant: Product["variants"][number], flavours:
 }
 
 export async function Home({
-  locale, batch, product, flavours, user = null, moreBatches = 0, hero,
+  locale, batch, batchParam = null, product, flavours, user = null, moreBatches = 0, hero,
 }: {
-  locale: Locale; batch: Batch | null; product: Product; flavours: Flavour[]; user?: NavUser;
+  locale: Locale; batch: Batch | null;
+  /** 当前批次在下单链接里的代号。带上它，点进去一定是页面上写的这一批 */
+  batchParam?: string | null;
+  product: Product; flavours: Flavour[]; user?: NavUser;
   /** 除本周外还开着、可以提前预订的批次数 */
   moreBatches?: number;
   /** 节日期间换掉最上面的头图区（如圣诞）。不传就是常驻首页 */
@@ -135,6 +145,9 @@ export async function Home({
   const inBatch = flavours.filter((f) => batch?.flavour_ids.includes(f.id));
   const shown = inBatch.length ? inBatch : flavours;
   const firstSlot = batch?.slots[0];
+  // 头图按钮：能下单时直接写当前批次和取货日，点进去就是这一批
+  const orderable = batch && open && beforeClose(batch) ? batch : null;
+  const pickupDays = orderable ? pickupSpan(orderable.slots, locale, fmtDay) : "";
 
   // 周五写后台设的钟点范围；周末的时段只说「周六、周日具体时间微信联系」
   const timed = batch?.slots.filter((s) => !isWeChatDay(s.starts_at)) ?? [];
@@ -162,17 +175,27 @@ export async function Home({
 
             <div className="hero-cta-row">
               {isTeaser ? (
-                <a href="#notify" className="order-button">
-                  {c.notifyCta}
-                  <ArrowUpRight size={16} strokeWidth={1.8} />
-                </a>
+                <>
+                  <a href="#notify" className="order-button">
+                    {c.notifyCta}
+                    <ArrowUpRight size={16} strokeWidth={1.8} />
+                  </a>
+                  <a className="text-link" href="#why">{c.recipeLink} <ChevronRight size={15} /></a>
+                </>
+              ) : orderable ? (
+                <Link href={batchOrderPath(locale, batchParam)} className="hero-batch">
+                  <span className="hero-batch-text">
+                    <strong>{zh ? orderable.name_zh : orderable.name_en}</strong>
+                    <span>{c.heroPickup} {pickupDays || c.heroPickupTbd}</span>
+                  </span>
+                  <span className="hero-batch-go">{c.heroOrder} <ArrowUpRight size={16} strokeWidth={1.8} /></span>
+                </Link>
               ) : (
                 <Link href={`/${locale}/order`} className="order-button">
-                  {open ? t.hero.cta : t.hero.ctaClosed}
+                  {t.hero.ctaClosed}
                   <ArrowUpRight size={16} strokeWidth={1.8} />
                 </Link>
               )}
-              <a className="text-link" href="#why">{c.recipeLink} <ChevronRight size={15} /></a>
             </div>
 
             <div className="hero-proof">

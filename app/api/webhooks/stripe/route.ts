@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
 import { releaseOrderHold, markOrderRefunded } from "@/lib/orders";
 import { applyCheckoutSession } from "@/lib/stripe-sync";
+import { applyMarketSession, markMarketRefunded } from "@/lib/market-server";
 
 /**
  * Stripe webhook。Stripe 开户后配上 STRIPE_WEBHOOK_SECRET 即生效。
@@ -62,6 +63,13 @@ export async function POST(req: Request) {
   }
 
   try {
+    // 线下活动的扫码付（/admin/market）和网站订单分开记
+    const market = type.startsWith("checkout.session.") ? object as Stripe.Checkout.Session | null : null;
+    if (market?.metadata?.market_sale_id) {
+      await applyMarketSession(market);
+      return NextResponse.json({ received: true });
+    }
+
     switch (type) {
       // 即时到账的方式（卡、支付宝）走 completed；
       // 延迟到账的方式先 completed（payment_status=unpaid），到账后再推 async_payment_succeeded
@@ -83,7 +91,7 @@ export async function POST(req: Request) {
       case "charge.refunded": {
         const charge = object as Stripe.Charge | null;
         const pi = typeof charge?.payment_intent === "string" ? charge.payment_intent : null;
-        if (pi) await markOrderRefunded(pi);
+        if (pi && !(await markMarketRefunded(pi))) await markOrderRefunded(pi);
         break;
       }
     }
