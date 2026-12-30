@@ -9,9 +9,9 @@ import { isAdminRequest } from "./admin-guard";
  * 任何一步不过都直接给出可以原样返回的响应。
  */
 export async function adminRequest<T extends z.ZodTypeAny>(
-  req: Request, schema: T
+  req: Request, schema: T, allowed: () => Promise<boolean> = isAdminRequest
 ): Promise<{ db: SupabaseClient; body: z.infer<T> } | { error: NextResponse }> {
-  if (!(await isAdminRequest())) {
+  if (!(await allowed())) {
     return { error: NextResponse.json({ error: "forbidden" }, { status: 403 }) };
   }
   const db = serviceClient();
