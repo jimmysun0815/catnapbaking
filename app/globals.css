@@ -112,6 +112,12 @@ img { max-width: 100%; }
 .hero-lede { color: #6c5042; font-size: 15px; line-height: 2; margin: 24px 0 0; }
 .hero-lede-second { margin-bottom: 34px; }
 .hero-cta-row { align-items: center; display: flex; flex-wrap: wrap; gap: 24px; }
+.hero-batch { align-items: center; background: #39251e; border-radius: 18px; color: #fff5e4; display: inline-flex; gap: 28px; justify-content: space-between; max-width: 100%; padding: 16px 18px 16px 22px; transition: transform .18s ease, background .18s ease; }
+.hero-batch:hover { background: #5b3928; transform: translateY(-2px); }
+.hero-batch-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.hero-batch-text strong { font-family: "Noto Serif SC", serif; font-size: 18px; font-weight: 600; line-height: 1.35; }
+.hero-batch-text > span { color: #e9c793; font-size: 13px; line-height: 1.5; }
+.hero-batch-go { align-items: center; background: #f3c77c; border-radius: 100px; color: #39251e; display: inline-flex; flex: none; font-size: 13px; font-weight: 600; gap: 6px; padding: 10px 14px; }
 .hero-proof { align-items: center; color: #826b5a; display: flex; flex-wrap: wrap; font-size: 10px; gap: 10px; letter-spacing: .06em; margin-top: 60px; }
 .hero-proof span { align-items: center; display: inline-flex; gap: 8px; }
 .hero-image-frame { align-self: center; background: #e7b969; border-radius: 210px 210px 8px 8px; box-shadow: 0 24px 70px rgba(77, 48, 29, .19); height: min(590px, 65vw); margin-left: auto; max-height: 590px; max-width: 610px; overflow: hidden; position: relative; width: 100%; }
@@ -620,6 +626,7 @@ img { max-width: 100%; }
   .hero-copy { padding: 0 0 44px; }
   .zh-hero h1 { font-size: clamp(45px, 13vw, 72px); }
   .hero-lede { font-size: 13px; }
+  .hero-batch { display: flex; gap: 14px; width: 100%; }
   .hero-proof { gap: 8px; margin-top: 38px; }
   .hero-image-frame { height: 108vw; max-height: none; width: 100%; }
   .image-sticker { height: 82px; width: 82px; }
@@ -1270,3 +1277,40 @@ img { max-width: 100%; }
 /* 划线原价放在现价上面一行，手机上一行放不下两个价格加加减号 */
 .flavour-row-price.is-sale { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
 .flavour-row-price.is-sale s { margin-right: 0; }
+
+/* --- 线下活动收银（主要在手机上用，按钮做大） --- */
+.mk-layout { align-items: start; display: grid; gap: 26px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-top: 24px; }
+.mk-pos { background: #ece1ce; display: grid; gap: 16px; padding: 18px; }
+.mk-flavour { align-items: center; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) auto; }
+.mk-flavour strong { display: block; font-size: 17px; }
+.mk-flavour small { color: #826b5a; font-size: 12px; }
+.mk-flavour small.is-out { color: #a8433a; font-weight: 600; }
+.mk-step { align-items: center; display: flex; gap: 4px; }
+.mk-step button { background: #35251f; border: 0; border-radius: 12px; color: #f4eadb; cursor: pointer; font-size: 26px; height: 54px; line-height: 1; touch-action: manipulation; width: 54px; }
+.mk-step button:disabled { opacity: .3; }
+.mk-step output { font-family: "Noto Serif SC", serif; font-size: 26px; text-align: center; width: 48px; }
+.mk-total { align-items: baseline; border-top: 1px solid rgba(51,36,30,.2); display: flex; justify-content: space-between; padding-top: 14px; }
+.mk-total b { font-family: "Noto Serif SC", serif; font-size: 38px; line-height: 1; }
+.mk-total .link-btn { font-size: 13px; }
+.mk-methods { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+.mk-big { background: #35251f; border: 0; border-radius: 12px; color: #f4eadb; cursor: pointer; font: inherit; font-size: 16px; font-weight: 600; min-height: 60px; padding: 8px 12px; touch-action: manipulation; }
+.mk-big small { display: block; font-size: 11.5px; font-weight: 400; margin-top: 3px; opacity: .75; }
+.mk-big:disabled { cursor: default; opacity: .4; }
+.mk-big-go { background: #b65f3e; }
+.mk-big-quiet { background: transparent; border: 1px solid rgba(51,36,30,.35); color: #33241e; }
+.mk-pay { display: grid; gap: 14px; text-align: center; }
+.mk-pay-amount { font-family: "Noto Serif SC", serif; font-size: 52px; line-height: 1; }
+.mk-pay p { font-size: 14px; line-height: 1.7; margin: 0; }
+.mk-pay .mk-email { font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
+.mk-pay img { background: #fff; display: block; height: auto; margin: 0 auto; max-width: 300px; width: 100%; }
+.mk-cash { display: grid; gap: 8px; grid-template-columns: repeat(3, 1fr); }
+.mk-cash button { background: #fff9ed; border: 1px solid rgba(51,36,30,.25); border-radius: 10px; color: inherit; cursor: pointer; font: inherit; font-size: 17px; min-height: 48px; }
+.mk-cash button.is-on { background: #e9bb67; border-color: #e9bb67; }
+.mk-ok { background: #ddebd8; color: #35502f; font-size: 15px; font-weight: 600; margin: 0; padding: 12px 14px; }
+.mk-err { background: #f3d9c8; color: #6b2f26; font-size: 14px; line-height: 1.6; margin: 0; padding: 12px 14px; }
+.mk-side .stat-grid { grid-template-columns: 1fr 1fr; margin-top: 0; }
+.mk-side h2, .mk-settings h2 { margin: 26px 0 8px; }
+.mk-row-off td { color: #a08d7d; text-decoration: line-through; }
+.mk-row-off td:last-child { text-decoration: none; }
+.mk-settings { border-top: 1px solid rgba(51,36,30,.16); margin-top: 34px; }
+@media (max-width: 900px) { .mk-layout { grid-template-columns: minmax(0, 1fr); } }

@@ -27,7 +27,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     : undefined;
 
   return (
-    <Home locale={loc} batch={batch} product={product} flavours={flavours} user={nav}
+    <Home locale={loc} batch={batch} batchParam={batch ? batchParams[batch.id] ?? batch.id : null} product={product} flavours={flavours} user={nav}
       moreBatches={others.length} hero={hero} />
   );
 }
