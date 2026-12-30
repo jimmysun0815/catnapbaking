@@ -68,6 +68,40 @@ export async function applyMarketSession(session: Stripe.Checkout.Session): Prom
   return (data?.status as MarketSale["status"]) ?? null;
 }
 
+/**
+ * App 碰卡的一笔：按 Stripe 里的真实状态更新。App 收款后、作废前、打开活动时都会来查，
+ * 所以就算手机在付款成功那一刻断网或关机，之后也能补上。
+ */
+export async function applyMarketIntent(saleId: string, pi: Stripe.PaymentIntent): Promise<MarketSale["status"]> {
+  const db = serviceClient();
+  if (!db) throw new Error("数据库未连接");
+  if (pi.status === "succeeded") {
+    const { error } = await db.from("market_sales").update({ status: "paid" })
+      .eq("id", saleId).in("status", ["pending", "void"]);
+    if (error) throw new Error(error.message);
+  } else if (pi.status === "canceled") {
+    const { error } = await db.from("market_sales").update({ status: "void" })
+      .eq("id", saleId).eq("status", "pending");
+    if (error) throw new Error(error.message);
+  }
+  const { data, error } = await db.from("market_sales").select("status").eq("id", saleId).single();
+  if (error) throw new Error(error.message);
+  return data.status as MarketSale["status"];
+}
+
+/** 补查一场活动里还挂着「等待付款」的碰卡单。查不到的留着，下次再查 */
+export async function syncPendingTaps(s: Stripe, eventId: string): Promise<void> {
+  const db = serviceClient();
+  if (!db) return;
+  const { data } = await db.from("market_sales").select("id, payment_intent_ref")
+    .eq("event_id", eventId).eq("status", "pending").eq("method", "card_tap")
+    .not("payment_intent_ref", "is", null).limit(20);
+  await Promise.all((data ?? []).map(async (x) => {
+    try { await applyMarketIntent(x.id, await s.paymentIntents.retrieve(x.payment_intent_ref)); }
+    catch (e) { console.error("[market] 补查碰卡失败", x.id, e); }
+  }));
+}
+
 /** 在 Stripe 里退了款的扫码单标成已退款。不是线下活动的付款返回 false */
 export async function markMarketRefunded(paymentIntentRef: string): Promise<boolean> {
   const db = serviceClient();

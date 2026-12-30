@@ -1,6 +1,7 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSessionUser, type SessionUser } from "./supabase/server";
-import { isConfigured } from "./supabase";
+import { browserClient, isConfigured, serviceClient } from "./supabase";
 
 /**
  * 后台准入。必须是登录用户，且 profiles.is_admin = true。
@@ -18,9 +19,24 @@ export async function requireAdmin(): Promise<SessionUser | null> {
   return user;
 }
 
-/** 接口版：不跳转，返回是否放行 */
+/**
+ * 接口版：不跳转，返回是否放行。
+ * 网页带 cookie；收银 App 没有 cookie，用 Authorization: Bearer <登录令牌>，认的是同一批管理员账号。
+ */
 export async function isAdminRequest(): Promise<boolean> {
   if (!isConfigured) return true;
+  const bearer = /^Bearer (\S+)$/i.exec((await headers()).get("authorization") ?? "")?.[1];
+  if (bearer) return isAdminToken(bearer);
   const user = await getSessionUser();
   return !!user?.isAdmin;
+}
+
+async function isAdminToken(token: string): Promise<boolean> {
+  const db = serviceClient();
+  if (!db) return false;
+  // 交给 Supabase 验证令牌，不自己解析
+  const { data } = await browserClient()!.auth.getUser(token);
+  if (!data.user) return false;
+  const { data: profile } = await db.from("profiles").select("is_admin").eq("id", data.user.id).maybeSingle();
+  return profile?.is_admin === true;
 }
