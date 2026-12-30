@@ -21,6 +21,7 @@ async function locationId(s: Stripe): Promise<string> {
   return made.id;
 }
 
+// 出错用 500，不用 502：Cloudflare 会把 502 的内容换成它自己的错误页，App 就看不到原因了
 /** 收银 App 连接 Stripe 碰卡用的一次性令牌和地点。SDK 随时可能来要新的，不能缓存 */
 export async function POST() {
   if (!(await isMarketRequest())) return fail("forbidden", 403);
@@ -30,6 +31,6 @@ export async function POST() {
     const [token, location] = await Promise.all([s.terminal.connectionTokens.create(), locationId(s)]);
     return NextResponse.json({ secret: token.secret, location });
   } catch (e) {
-    return fail(`连接 Stripe 失败：${e instanceof Error ? e.message : String(e)}`, 502);
+    return fail(`连接 Stripe 失败：${e instanceof Error ? e.message : String(e)}`, 500);
   }
 }

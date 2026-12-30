@@ -78,7 +78,7 @@ export async function POST(req: Request) {
     } catch (e) {
       // 密钥没给到手机，不会有人付这一笔
       await db.from("market_sales").update({ status: "void" }).eq("id", b.id).eq("status", "pending");
-      return fail(`创建付款失败：${e instanceof Error ? e.message : String(e)}`, 502);
+      return fail(`创建付款失败：${e instanceof Error ? e.message : String(e)}`, 500);
     }
   }
 
@@ -107,7 +107,7 @@ export async function POST(req: Request) {
   } catch (e) {
     // 码没给顾客看到，不会有人付这一笔
     await db.from("market_sales").update({ status: "void" }).eq("id", b.id).eq("status", "pending");
-    return fail(`生成付款码失败：${e instanceof Error ? e.message : String(e)}`, 502);
+    return fail(`生成付款码失败：${e instanceof Error ? e.message : String(e)}`, 500);
   }
 }
 
@@ -152,7 +152,7 @@ export async function PATCH(req: Request) {
       }
     }
   } catch (e) {
-    return fail(`连接 Stripe 失败：${e instanceof Error ? e.message : String(e)}`, 502);
+    return fail(`连接 Stripe 失败：${e instanceof Error ? e.message : String(e)}`, 500);
   }
   if (action === "check") return NextResponse.json({ ok: true, status });
 
