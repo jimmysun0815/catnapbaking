@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { fail } from "@/lib/admin-api";
-import { isAdminRequest } from "@/lib/admin-guard";
+import { isMarketRequest } from "@/lib/admin-guard";
 import { getFlavoursForAdmin } from "@/lib/data";
 import { ETRANSFER_EMAIL, ETRANSFER_PAYEE } from "@/lib/etransfer";
 import { marketSummary } from "@/lib/market";
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /** 收银 App 打开和刷新时要的全部数据：还没结束的活动，带口味、合计和最近的流水 */
 export async function GET() {
-  if (!(await isAdminRequest())) return fail("这个账号不是管理员，不能收款。", 403);
+  if (!(await isMarketRequest())) return fail("这个 App 的密钥已经失效，请重新安装最新版。", 403);
 
   const [first, flavours] = await Promise.all([getMarketEvents(), getFlavoursForAdmin()]);
   if (!first.ready) return fail("读取活动失败，请稍后再试。", 503);

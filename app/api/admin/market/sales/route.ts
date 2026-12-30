@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import QRCode from "qrcode";
 import { z } from "zod";
 import { adminRequest, fail } from "@/lib/admin-api";
+import { isMarketRequest } from "@/lib/admin-guard";
 import { getFlavoursForAdmin } from "@/lib/data";
 import { MARKET_METHODS, marketTotal } from "@/lib/market";
 import { applyMarketIntent, applyMarketSession, getMarketEvent } from "@/lib/market-server";
@@ -26,7 +27,7 @@ const STRIPE_MIN_CENTS = 50;
 
 /** 记一笔销售。扫码付返回二维码、App 碰卡返回付款密钥，先记成「等待付款」；其他方式是店主已经收到钱了，直接算成交 */
 export async function POST(req: Request) {
-  const r = await adminRequest(req, SaleBody);
+  const r = await adminRequest(req, SaleBody, isMarketRequest);
   if ("error" in r) return r.error;
   const { db, body: b } = r;
 
@@ -114,7 +115,7 @@ const ActionBody = z.object({ id: z.string().uuid(), action: z.enum(["check", "v
 
 /** check：去 Stripe 查扫码付到账没有。void：记错了，作废（留底，不删） */
 export async function PATCH(req: Request) {
-  const r = await adminRequest(req, ActionBody);
+  const r = await adminRequest(req, ActionBody, isMarketRequest);
   if ("error" in r) return r.error;
   const { db, body: { id, action } } = r;
 

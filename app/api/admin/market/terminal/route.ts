@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { fail } from "@/lib/admin-api";
-import { isAdminRequest } from "@/lib/admin-guard";
+import { isMarketRequest } from "@/lib/admin-guard";
 import { stripe } from "@/lib/stripe";
 
 /** Stripe 要求每台收款设备归属一个地点。整个线下摊位共用一个，第一次用时自动建 */
@@ -23,7 +23,7 @@ async function locationId(s: Stripe): Promise<string> {
 
 /** 收银 App 连接 Stripe 碰卡用的一次性令牌和地点。SDK 随时可能来要新的，不能缓存 */
 export async function POST() {
-  if (!(await isAdminRequest())) return fail("forbidden", 403);
+  if (!(await isMarketRequest())) return fail("forbidden", 403);
   const s = stripe();
   if (!s) return fail("还没有配置 Stripe。", 503);
   try {
